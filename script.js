@@ -1,5 +1,5 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "2.5";
+const APP_VERSION = "2.6";
 const APP_AUTHOR = "Claudio Bertolin";
 const APP_UPDATED = "26/11/2026";
 

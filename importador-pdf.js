@@ -7,7 +7,8 @@
 (function (root) {
   const LINE_TOLERANCE = 3;
   const SEGMENT_GAP = 14;
-  const VALUE_COLUMN_MIN_X = 195;
+  // Distancia típica entre la columna de rótulos y la de valores (formulario original en Carta).
+  const VALUE_COLUMN_OFFSET = 102;
 
   const DATA_LABELS = [
     ["sellos", /^sellos de advertencia/i],
@@ -92,9 +93,24 @@
 
   // ---------- Folio de datos ----------
 
+  // La columna de valores no está siempre en el mismo lugar: depende de cómo se generó
+  // el PDF (Excel «Guardar como PDF» en Carta, «Microsoft Print to PDF» en A4, márgenes…).
+  // Se toma como referencia el final de las flechas que separan rótulo y valor; si no
+  // aparecen, la posición del rótulo «Denominación del producto» más un margen fijo.
+  function valueColumnX(page) {
+    const arrows = page.items.filter((item) => /[\uE000-\uF8FF→]/.test(item.str) && !hasText(item));
+    if (arrows.length) {
+      return Math.max(...arrows.map((item) => item.x + (item.w || 0))) + 2;
+    }
+    const label = page.items.find((item) => /^denominaci[oó]n del producto/i.test(clean(item.str)));
+    if (label) return label.x + VALUE_COLUMN_OFFSET;
+    return 195;
+  }
+
   function dataBlocks(page) {
     const lines = buildLines(page.items);
-    const labelItems = page.items.filter((item) => item.x < VALUE_COLUMN_MIN_X && hasText(item));
+    const minValueX = valueColumnX(page);
+    const labelItems = page.items.filter((item) => item.x < minValueX && hasText(item));
     const anchors = [];
     DATA_LABELS.forEach(([key, pattern]) => {
       const item = labelItems.find((candidate) => pattern.test(clean(candidate.str)));
@@ -105,7 +121,7 @@
     const valueLines = lines
       .map((line) => ({
         y: line.y,
-        segments: line.segments.filter((segment) => segment.x >= VALUE_COLUMN_MIN_X)
+        segments: line.segments.filter((segment) => segment.x >= minValueX)
       }))
       .filter((line) => line.segments.length);
 
@@ -162,7 +178,7 @@
       warnings.push("peso neto");
     }
 
-    const tenor = blockText(blocks.leyenda).match(/tenor graso\s*:?\s*([\d.,]+)\s*%/i);
+    const tenor = blockText(blocks.leyenda).match(/tenor graso[\s:]*([\d.,]+)\s*%/i);
     fields.tenorValor = tenor ? toNumber(tenor[1]) : "";
 
     const makerSegments = blockSegments(blocks.elaborador);
