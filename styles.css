@@ -1076,9 +1076,10 @@ select:user-invalid {
 
 .octagon-caption {
   margin: 0 0 6px;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.3;
-  color: #5b6670;
+  color: #000;
   text-align: right;
 }
 
@@ -1852,8 +1853,9 @@ select:user-invalid {
 
   .octagon-caption {
     margin: 0 0 1.5mm;
-    font-size: 7pt;
-    color: #444;
+    font-size: 9pt;
+    font-weight: 600;
+    color: #000;
   }
 
   .labels-stage > .label:last-child {
