@@ -1,7 +1,7 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "2.4";
+const APP_VERSION = "2.5";
 const APP_AUTHOR = "Claudio Bertolin";
-const APP_UPDATED = "23/10/2026";
+const APP_UPDATED = "26/11/2026";
 
 const defaults = {
   labelTemplate: "",
@@ -157,6 +157,7 @@ const nutritionRows = document.querySelector("#nutritionRows");
 const octagonStrip = document.querySelector("[data-octagons]");
 const stage = document.querySelector("#labelsStage");
 const labelSizeHint = document.querySelector("#labelSizeHint");
+const octagonCaption = document.querySelector("#octagonCaption");
 const logo = document.querySelector("#brandLogo");
 const logoInput = document.querySelector("input[name='logo']");
 const logoFileName = document.querySelector("#logoFileName");
@@ -301,6 +302,20 @@ function renderOctagons(state) {
     .join("");
 }
 
+function renderOctagonCaption(metrics) {
+  if (!metrics.count) {
+    octagonCaption.hidden = true;
+    octagonCaption.textContent = "";
+    return;
+  }
+  const size = displayNumber(metrics.size);
+  const detail = metrics.mode === "normativo"
+    ? `sup. ${displayNumber(metrics.productSurface)} cm²${metrics.usesAds ? ` · ADS ${displayNumber(metrics.referenceArea)} cm²` : ""}`
+    : "provisorio";
+  octagonCaption.textContent = `Octógonos ${size} × ${size} cm · ${detail}`;
+  octagonCaption.hidden = false;
+}
+
 function activeSealCount(state) {
   return sealLabels.filter(([key]) => state[key]).length;
 }
@@ -381,6 +396,7 @@ function render() {
   });
   renderNutrition(state);
   renderOctagons(state);
+  renderOctagonCaption(octagonMetrics);
   fitText(document.querySelector(".logo-block strong"), template.logoMax, template.logoMin);
   fitText(document.querySelector(".product-copy h2"), template.productMax, template.productMin);
   checkLabelOverflow();
@@ -1034,8 +1050,6 @@ gipStartField.addEventListener("change", () => {
   saveCurrentProduct();
   renumberGip();
 });
-
-document.querySelector("#validateManufacturerBtn").addEventListener("click", showManufacturerValidation);
 
 document.querySelector("#resetBtn").addEventListener("click", () => {
   if (!window.confirm("¿Restaurar el ejemplo? Se reemplazan todos los datos cargados. Si los necesitás, primero usá «Guardar datos».")) return;
