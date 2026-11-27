@@ -1,3 +1,43 @@
+/* Tipografía de las etiquetas: Helvetica en todas sus variantes.
+   Si la computadora tiene Helvetica instalada se usa esa; si no (Windows, Linux),
+   se usa TeX Gyre Heros, versión libre de Helvetica con el mismo dibujo y las
+   mismas medidas, incluida en assets/fonts (licencia GUST, ver GUST-FONT-LICENSE.txt). */
+@font-face {
+  font-family: "Helvetica Rotulo";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    url("assets/fonts/texgyreheros-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Helvetica Rotulo";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: local("Helvetica Bold"), local("Helvetica-Bold"), local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"),
+    url("assets/fonts/texgyreheros-bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Helvetica Rotulo";
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: local("Helvetica Oblique"), local("Helvetica-Oblique"), local("Helvetica Neue Italic"), local("HelveticaNeue-Italic"),
+    url("assets/fonts/texgyreheros-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Helvetica Rotulo";
+  font-style: italic;
+  font-weight: 700;
+  font-display: block;
+  src: local("Helvetica Bold Oblique"), local("Helvetica-BoldOblique"), local("Helvetica Neue Bold Italic"), local("HelveticaNeue-BoldItalic"),
+    url("assets/fonts/texgyreheros-bolditalic.woff2") format("woff2");
+}
+
 :root {
   color-scheme: light;
   --ink: #16202a;
@@ -1761,6 +1801,26 @@ select:user-invalid {
 @page {
   size: A4;
   margin: 12mm;
+}
+
+/* Etiquetas y leyenda de octógonos: todo en Helvetica.
+   Sólo dos pesos: Regular (400) para texto corrido y Bold (700) para títulos y destacados. */
+.labels-stage,
+.labels-stage * {
+  font-family: "Helvetica Rotulo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-synthesis: none;
+}
+
+.labels-stage .logo-block strong {
+  font-weight: 400;
+}
+
+.labels-stage .product-copy h2,
+.labels-stage strong,
+.labels-stage b,
+.labels-stage th,
+.labels-stage .octagon-caption {
+  font-weight: 700;
 }
 
 @media print {

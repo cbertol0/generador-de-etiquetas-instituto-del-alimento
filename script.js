@@ -1,7 +1,7 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "2.6";
+const APP_VERSION = "2.7";
 const APP_AUTHOR = "Claudio Bertolin";
-const APP_UPDATED = "26/11/2026";
+const APP_UPDATED = "27/11/2026";
 
 const defaults = {
   labelTemplate: "",
@@ -1082,3 +1082,6 @@ validateProductSurfaceField();
 syncAllergensField();
 validateGipField();
 render();
+
+// Las medidas de texto dependen de la tipografía: volver a ajustar cuando termina de cargar Helvetica.
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
