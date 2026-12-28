@@ -1,5 +1,5 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "3.0";
+const APP_VERSION = "3.1";
 const APP_AUTHOR = "Claudio Bertolin";
 const APP_UPDATED = "28/12/2026";
 
@@ -387,16 +387,14 @@ function renderOctagons(state, rows) {
 }
 
 function renderOctagonCaption(metrics) {
-  if (!metrics.count) {
+  if (!metrics.selected) {
     octagonCaption.hidden = true;
     octagonCaption.textContent = "";
     return;
   }
-  const size = displayNumber(metrics.size);
-  const detail = metrics.surface
-    ? `sup. ${displayNumber(metrics.surface)} cm²${metrics.usesAds ? ` · ADS ${displayNumber(metrics.referenceArea)} cm²` : ""}`
-    : "falta medir el envase";
-  octagonCaption.textContent = `Octógonos ${size} × ${size} cm · ${detail}`;
+  octagonCaption.textContent = metrics.surface
+    ? `Octógonos ${displayNumber(metrics.size)} × ${displayNumber(metrics.size)} cm · envase ${displayNumber(metrics.surface)} cm²`
+    : "Octógonos: falta medir el envase";
   octagonCaption.hidden = false;
 }
 
@@ -436,16 +434,17 @@ function labelMeasures(state) {
   };
 }
 
-function octagonMetrics(state, label) {
-  const count = activeSealCount(state);
+// El tamaño sale siempre de la superficie del envase, nunca de la etiqueta. Sin las medidas
+// del envase no hay tamaño que mostrar: los octógonos aparecen cuando se cargan.
+function octagonMetrics(state) {
+  const selected = activeSealCount(state);
   const surface = packSurface(state);
-  // Sin las medidas del envase, la vista previa toma la etiqueta como referencia (no se puede imprimir así).
-  const area = surface || label.widthCm * label.heightCm;
-  // ADS: manual de ANMAT para dos o más sellos. Por encima de 300 cm² el manual fija un único
-  // tamaño (3,9 cm), que es el que da el ADS de 300 cm².
-  const usesAds = count >= 2 && area >= 20;
-  const referenceArea = usesAds ? roundCm2(Math.min(area, 300) * 0.65) : area;
-  return { count, surface, referenceArea, usesAds, size: tableOctagonSize(referenceArea) };
+  return {
+    selected,
+    surface,
+    count: surface ? selected : 0,
+    size: surface ? tableOctagonSize(surface) : 0
+  };
 }
 
 // Disposiciones permitidas por el Anexo II (IF-2022-24456831-APN-DNAIENT#MS, págs. 19 y 20):
@@ -466,7 +465,7 @@ function sealLayout(count, size, label) {
 }
 
 function applyOctagonSizing(state, label) {
-  const metrics = octagonMetrics(state, label);
+  const metrics = octagonMetrics(state);
   metrics.rows = sealLayout(metrics.count, metrics.size, label);
   const sealRows = metrics.rows.length;
   // Anexo II, pág. 14: cilíndricos y cónicos arriba al centro; el resto, arriba a la derecha.
