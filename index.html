@@ -78,37 +78,19 @@
             <span class="step-num">1</span>
             <div>
               <h2>Medidas</h2>
-              <p>Con estas medidas se calcula el tamaño y el lugar de los octógonos.</p>
+              <p>Con las medidas del envase se calculan los octógonos y la etiqueta.</p>
             </div>
           </div>
-          <fieldset class="form-group">
-            <legend>Etiqueta</legend>
-            <div class="field-grid">
-              <label>
-                Ancho de la etiqueta
-                <span class="suffix-field">
-                  <input name="labelWidth" type="number" min="4" max="18" step="any" placeholder="Ej: 10" required>
-                  <span>cm</span>
-                </span>
-              </label>
-              <label>
-                Alto de la etiqueta
-                <span class="suffix-field">
-                  <input name="labelHeight" type="number" min="4" max="26" step="any" placeholder="Ej: 10" required>
-                  <span>cm</span>
-                </span>
-              </label>
-            </div>
-          </fieldset>
           <fieldset class="form-group">
             <legend>Envase</legend>
             <label>
               Tipo de envase
               <select name="packShape" required>
                 <option value="" selected disabled>Seleccionar tipo de envase</option>
-                <option value="plano">Plano (bolsa, caja, bandeja)</option>
+                <option value="plano">Plano (bolsa, bolsita, caja, bandeja)</option>
                 <option value="cilindrico">Cilíndrico o cónico (frasco, pote, botella)</option>
               </select>
+              <span class="field-help">Cuenta el envase, no el producto: un alfajor en bolsita va como plano.</span>
             </label>
             <div class="field-grid" data-pack-measures hidden>
               <label data-pack="plano">
@@ -137,6 +119,33 @@
               </label>
             </div>
             <p class="pack-result" id="packResult" aria-live="polite" hidden></p>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend>Etiqueta</legend>
+            <label>
+              Medida de la etiqueta
+              <select name="labelMode">
+                <option value="auto" selected>La más chica posible (la calcula el sitio)</option>
+                <option value="manual">La elijo yo</option>
+              </select>
+            </label>
+            <div class="field-grid">
+              <label>
+                Ancho de la etiqueta
+                <span class="suffix-field">
+                  <input name="labelWidth" type="number" min="4" max="18" step="any" required>
+                  <span>cm</span>
+                </span>
+              </label>
+              <label>
+                Alto de la etiqueta
+                <span class="suffix-field">
+                  <input name="labelHeight" type="number" min="4" max="26" step="any" required>
+                  <span>cm</span>
+                </span>
+              </label>
+            </div>
+            <p class="pack-result" id="labelResult" aria-live="polite" hidden></p>
           </fieldset>
         </form>
 

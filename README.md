@@ -4,13 +4,12 @@ Micrositio estatico listo para publicar en GitHub Pages. Permite confeccionar e 
 
 ## Medidas
 
-El usuario carga, en centimetros:
+El usuario carga, en centimetros, las medidas del envase:
 
-- Etiqueta: ancho (4 a 18) y alto (4 a 26).
 - Envase plano: ancho y alto del frente. Superficie = ancho x alto.
 - Envase cilindrico o conico: contorno a media altura y alto. Superficie = contorno / 2 x alto.
 
-Con esos datos el sitio calcula la superficie de la cara principal y el tamano y la ubicacion de los octogonos. El logo y los textos se adaptan a la etiqueta, sin bajar de un tamano minimo; si no entran, avisa y no deja imprimir.
+Con esos datos el sitio calcula la superficie de la cara principal, el tamano y la ubicacion de los octogonos y la etiqueta mas chica en la que entra todo legible (de a 0,5 cm). Con "La elijo yo" se puede cargar otra medida de etiqueta: ancho de 4 a 18 y alto de 4 a 26. El logo y los textos se adaptan a la etiqueta, sin bajar de un tamano minimo; si no entran, avisa y no deja imprimir.
 
 Los archivos `.json` guardados con los formatos fijos anteriores a la version 3.0 se pueden abrir: se cargan la medida de la etiqueta y el tipo de envase, y falta completar las medidas del envase.
 

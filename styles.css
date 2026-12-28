@@ -616,6 +616,13 @@ input:disabled {
   cursor: not-allowed;
 }
 
+/* Medida que calcula el sitio: no se edita, pero tiene que leerse bien. */
+#formato input:disabled {
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+  opacity: 1;
+}
+
 input:user-invalid,
 textarea:user-invalid,
 select:user-invalid {
@@ -738,6 +745,11 @@ select:user-invalid {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
+}
+
+.pack-result[data-tone="warn"] {
+  border-left-color: var(--danger);
+  color: var(--danger);
 }
 
 .pack-result[hidden],

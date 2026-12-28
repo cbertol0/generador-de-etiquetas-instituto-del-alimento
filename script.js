@@ -1,9 +1,10 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "3.1";
+const APP_VERSION = "3.2";
 const APP_AUTHOR = "Claudio Bertolin";
 const APP_UPDATED = "28/12/2026";
 
 const defaults = {
+  labelMode: "auto",
   labelWidth: "",
   labelHeight: "",
   packShape: "",
@@ -88,7 +89,7 @@ const sealLabels = [
   ["excesoCalorias", "Exceso en calorías", "octogono-excesoencalorias.png"]
 ];
 
-const MEASURE_FIELDS = ["labelWidth", "labelHeight", "packShape", "packWidth", "packPerimeter", "packHeight"];
+const MEASURE_FIELDS = ["labelMode", "labelWidth", "labelHeight", "packShape", "packWidth", "packPerimeter", "packHeight"];
 
 // Medida que se muestra en la vista previa hasta que se cargan las de la etiqueta.
 const PREVIEW_LABEL_CM = 10;
@@ -125,6 +126,9 @@ const measureField = (name) => document.querySelector(`[name='${name}']`);
 const packShapeField = measureField("packShape");
 const packHeightField = measureField("packHeight");
 const packMeasures = document.querySelector("[data-pack-measures]");
+const labelWidthField = measureField("labelWidth");
+const labelHeightField = measureField("labelHeight");
+const labelResult = document.querySelector("#labelResult");
 const packResult = document.querySelector("#packResult");
 const allergensField = document.querySelector("textarea[name='alergenos']");
 const nutritionRows = document.querySelector("#nutritionRows");
@@ -244,7 +248,8 @@ function renderNutrition(state) {
 // Se busca la escala más grande que entre, sin bajar del mínimo legible.
 
 const FRONT_SCALE_MIN = 0.78;
-const BACK_SCALE_MIN = 0.72;
+// Con 0,78 la letra más chica del dorso queda en 1 mm de alto, el mínimo del Código Alimentario.
+const BACK_SCALE_MIN = 0.78;
 const LOGO_BASE_CM = 3.55;
 const LOGO_MIN_CM = 1.2;
 
@@ -284,13 +289,22 @@ function setFront(layout, scale, logoCm) {
 
 const hasWideChild = (block) => [block, ...block.children].some((node) => node.scrollWidth > block.clientWidth + 1);
 
-function frontFits() {
-  const style = getComputedStyle(frontBody);
-  const available = frontBody.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  const needed = stage.dataset.front === "columna"
-    ? logoBlock.offsetHeight + productCopy.offsetHeight + parseFloat(style.rowGap)
+function frontContentHeight() {
+  const gap = parseFloat(getComputedStyle(frontBody).rowGap);
+  return stage.dataset.front === "columna"
+    ? logoBlock.offsetHeight + productCopy.offsetHeight + gap
     : Math.max(logoBlock.offsetHeight, productCopy.offsetHeight);
-  return needed <= available + 1 && !hasWideChild(logoBlock) && !hasWideChild(productCopy);
+}
+
+function frontPadding() {
+  const style = getComputedStyle(frontBody);
+  return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+}
+
+const frontFitsWidth = () => !hasWideChild(logoBlock) && !hasWideChild(productCopy);
+
+function frontFits() {
+  return frontContentHeight() <= frontBody.clientHeight - frontPadding() + 1 && frontFitsWidth();
 }
 
 function fitFront(label) {
@@ -333,13 +347,16 @@ function setBack(layout, scale) {
   stage.style.setProperty("--back-scale", scale);
 }
 
-function backFits() {
+function backFitsWidth() {
   const table = backLabel.querySelector(".nutrition-table");
   const box = backLabel.querySelector(".nutrition-box");
-  return backLabel.scrollHeight <= backLabel.clientHeight + 1
-    && backLabel.scrollWidth <= backLabel.clientWidth + 1
+  return backLabel.scrollWidth <= backLabel.clientWidth + 1
     && table.offsetWidth <= box.clientWidth + 1
     && !hasWideChild(backLabel.querySelector(".maker-data"));
+}
+
+function backFits() {
+  return backLabel.scrollHeight <= backLabel.clientHeight + 1 && backFitsWidth();
 }
 
 function fitBack(label) {
@@ -360,6 +377,87 @@ function fitBack(label) {
 function fitLabels(label) {
   labelFit.front = fitFront(label);
   labelFit.back = fitBack(label);
+}
+
+// ---------- Etiqueta más chica posible ----------
+// Para cada ancho se mide el alto que necesitan el frente y el dorso con los textos en el
+// mínimo legible, y se elige la de menor superficie que entre en el frente del envase.
+
+const LABEL_LIMITS = { minWidth: 4, maxWidth: 18, minHeight: 4, maxHeight: 26 };
+const AUTO_STEP_CM = 0.5;
+const AUTO_LOGO_CM = 1.8;
+const AUTO_MAX_RATIO = 2;
+const LABEL_BORDERS_CM = 0.08;
+const CM_IN_PX = 96 / 2.54;
+
+function packFace(state) {
+  const width = state.packShape === "cilindrico" ? Number(state.packPerimeter) / 2 : Number(state.packWidth);
+  return { widthCm: width, heightCm: Number(state.packHeight) };
+}
+
+const fitsPackFace = (label, face) => label.widthCm <= face.widthCm && label.heightCm <= face.heightCm;
+
+function neededHeightCm(state, widthCm) {
+  stage.style.setProperty("--label-w", `${widthCm}cm`);
+  const { size, rows } = applyOctagonSizing(state, { widthCm });
+  if (rows.length && Math.max(...rows) * size > widthCm - LABEL_BORDERS_CM) return Infinity;
+  const fronts = ["fila", "columna"].map((layout) => {
+    setFront(layout, FRONT_SCALE_MIN, AUTO_LOGO_CM);
+    if (!frontFitsWidth()) return Infinity;
+    return size * rows.length + 0.18 + LABEL_BORDERS_CM + (frontContentHeight() + frontPadding()) / CM_IN_PX;
+  });
+  const backs = ["fila", "columna"].map((layout) => {
+    setBack(layout, BACK_SCALE_MIN);
+    return backFitsWidth() ? backLabel.scrollHeight / CM_IN_PX + LABEL_BORDERS_CM : Infinity;
+  });
+  return Math.max(Math.min(...fronts), Math.min(...backs));
+}
+
+function smallestLabel(state) {
+  if (!packSurface(state)) return null;
+  const face = packFace(state);
+  let best = null;
+  stage.classList.remove("is-breaking-words");
+  // Con el alto en el mínimo, scrollHeight da el alto real que ocupa el dorso.
+  stage.style.setProperty("--label-h", `${LABEL_LIMITS.minHeight}cm`);
+  for (let widthCm = LABEL_LIMITS.minWidth; widthCm <= LABEL_LIMITS.maxWidth; widthCm += AUTO_STEP_CM) {
+    const needed = Math.max(LABEL_LIMITS.minHeight, widthCm / AUTO_MAX_RATIO, neededHeightCm(state, widthCm) + 0.02);
+    const heightCm = Math.ceil(needed / AUTO_STEP_CM) * AUTO_STEP_CM;
+    if (heightCm > LABEL_LIMITS.maxHeight || heightCm > widthCm * AUTO_MAX_RATIO) continue;
+    const label = { widthCm, heightCm };
+    const candidate = { ...label, inside: fitsPackFace(label, face), area: widthCm * heightCm };
+    const better = !best
+      || (candidate.inside && !best.inside)
+      || (candidate.inside === best.inside && candidate.area < best.area);
+    if (better) best = candidate;
+  }
+  return best;
+}
+
+function syncLabelSize(state) {
+  const auto = state.labelMode !== "manual";
+  labelWidthField.disabled = auto;
+  labelHeightField.disabled = auto;
+  if (!auto) return;
+  const label = smallestLabel(state);
+  labelWidthField.value = label ? label.widthCm : "";
+  labelHeightField.value = label ? label.heightCm : "";
+  state.labelWidth = labelWidthField.value;
+  state.labelHeight = labelHeightField.value;
+}
+
+function renderLabelResult(state) {
+  const surface = packSurface(state);
+  const size = { widthCm: Number(state.labelWidth), heightCm: Number(state.labelHeight) };
+  const face = packFace(state);
+  let text = "";
+  if (surface && size.widthCm && size.heightCm && !fitsPackFace(size, face)) {
+    text = `La etiqueta no entra en el frente del envase (${displayNumber(roundCm2(face.widthCm))} × ${displayNumber(roundCm2(face.heightCm))} cm).`;
+    if (state.labelMode !== "manual") text += " Es la más chica en la que se lee todo: revisar las medidas del envase o acortar los textos.";
+  }
+  labelResult.textContent = text;
+  labelResult.hidden = !text;
+  labelResult.dataset.tone = "warn";
 }
 
 function checkLabelOverflow() {
@@ -502,16 +600,6 @@ function applyPreviewScale(label) {
 
 function render() {
   const state = readState();
-  const label = labelMeasures(state);
-  stage.style.setProperty("--label-w", `${label.widthCm}cm`);
-  stage.style.setProperty("--label-h", `${label.heightCm}cm`);
-  applyPreviewScale(label);
-  const metrics = applyOctagonSizing(state, label);
-  labelSizeHint.textContent = state.labelWidth && state.labelHeight
-    ? `Etiqueta de ${displayNumber(state.labelWidth)} × ${displayNumber(state.labelHeight)} cm`
-    : "Cargar las medidas para comenzar";
-  syncPackFields(state);
-  renderPackResult(state, metrics);
   document.querySelectorAll("[data-bind]").forEach((node) => {
     node.textContent = state[node.dataset.bind] || "";
   });
@@ -519,6 +607,18 @@ function render() {
     node.classList.toggle("is-empty", !state[node.dataset.optional]);
   });
   renderNutrition(state);
+  syncPackFields(state);
+  syncLabelSize(state);
+  const label = labelMeasures(state);
+  stage.style.setProperty("--label-w", `${label.widthCm}cm`);
+  stage.style.setProperty("--label-h", `${label.heightCm}cm`);
+  applyPreviewScale(label);
+  const metrics = applyOctagonSizing(state, label);
+  labelSizeHint.textContent = state.labelWidth && state.labelHeight
+    ? `Etiqueta de ${displayNumber(state.labelWidth)} × ${displayNumber(state.labelHeight)} cm`
+    : "Cargar las medidas del envase para comenzar";
+  renderPackResult(state, metrics);
+  renderLabelResult(state);
   renderOctagons(state, metrics.rows);
   renderOctagonCaption(metrics);
   fitLabels(label);
@@ -1020,8 +1120,10 @@ function exportLabelData() {
 }
 
 function migrateLegacyFields(fields) {
+  // Los datos guardados antes de la 3.2 traen su propia medida de etiqueta: se respeta.
   const legacy = legacyTemplates[fields?.labelTemplate];
-  return legacy && !fields.labelWidth ? { ...fields, ...legacy } : fields;
+  if (legacy && !fields.labelWidth) return { ...fields, ...legacy, labelMode: "manual" };
+  return fields?.labelWidth && !fields.labelMode ? { ...fields, labelMode: "manual" } : fields;
 }
 
 function applyImportedData(payload) {
