@@ -1,7 +1,7 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "2.7";
+const APP_VERSION = "2.8";
 const APP_AUTHOR = "Claudio Bertolin";
-const APP_UPDATED = "27/11/2026";
+const APP_UPDATED = "28/12/2026";
 
 const defaults = {
   labelTemplate: "",
@@ -295,10 +295,12 @@ function checkLabelOverflow() {
   return { front: frontOverflow, back: backOverflow };
 }
 
-function renderOctagons(state) {
-  octagonStrip.innerHTML = sealLabels
+function renderOctagons(state, rows) {
+  const seals = sealLabels
     .filter(([key]) => state[key])
-    .map(([, label, file]) => `<img class="octagon-img" src="assets/${file}" alt="${label}">`)
+    .map(([, label, file]) => `<img class="octagon-img" src="assets/${file}" alt="${label}">`);
+  octagonStrip.innerHTML = rows
+    .map((sealsInRow) => `<div class="octagon-row">${seals.splice(0, sealsInRow).join("")}</div>`)
     .join("");
 }
 
@@ -323,15 +325,12 @@ function activeSealCount(state) {
 function tableOctagonSize(area) {
   const row = octagonSizeTable.find(({ min, max, exclusiveMin }) => {
     const minMatches = exclusiveMin ? area > min : area >= min;
-    return minMatches && area < max;
+    // La última fila de la tabla incluye los 300 cm² (>= 250 a <= 300).
+    return minMatches && (area < max || (max === 300 && area === 300));
   });
   if (row) return row.size;
   if (area > 300) {
     const sealArea = area * 0.05;
-    return Math.ceil(Math.sqrt(sealArea * 1.5) * 1000) / 1000;
-  }
-  if (area <= 10) {
-    const sealArea = area * 0.15;
     return Math.ceil(Math.sqrt(sealArea * 1.5) * 1000) / 1000;
   }
   return 1.1;
@@ -360,10 +359,27 @@ function octagonMetrics(state, template) {
   };
 }
 
+// Disposiciones permitidas por el Anexo II (IF-2022-24456831-APN-DNAIENT#MS, págs. 19 y 20):
+// siempre en una fila; sólo si no entra, las opciones en bloque y, por último, en columna.
+const sealBlocks = {
+  3: [[2, 1]],
+  4: [[2, 2]],
+  5: [[3, 2], [2, 2, 1]]
+};
+
+function sealLayout(count, size, template) {
+  if (!count) return [];
+  const labelBorderCm = 0.04;
+  const availableWidth = template.widthCm - labelBorderCm * 2;
+  const fits = (rows) => Math.max(...rows) * size <= availableWidth;
+  const column = Array(count).fill(1);
+  return [[count], ...(sealBlocks[count] || [])].find(fits) || column;
+}
+
 function applyOctagonSizing(state, template) {
   const metrics = octagonMetrics(state, template);
-  const maxSealsPerRow = Math.max(1, Math.floor(template.widthCm / metrics.size));
-  const sealRows = Math.max(1, Math.ceil(metrics.count / maxSealsPerRow));
+  metrics.rows = sealLayout(metrics.count, metrics.size, template);
+  const sealRows = Math.max(1, metrics.rows.length);
   stage.style.setProperty("--octagon-size", `${metrics.size}cm`);
   stage.style.setProperty("--front-top-space", `${metrics.size * sealRows + 0.18}cm`);
   return metrics;
@@ -395,7 +411,7 @@ function render() {
     node.classList.toggle("is-empty", !state[node.dataset.optional]);
   });
   renderNutrition(state);
-  renderOctagons(state);
+  renderOctagons(state, octagonMetrics.rows);
   renderOctagonCaption(octagonMetrics);
   fitText(document.querySelector(".logo-block strong"), template.logoMax, template.logoMin);
   fitText(document.querySelector(".product-copy h2"), template.productMax, template.productMin);
@@ -536,6 +552,8 @@ function validateProductSurfaceField() {
     productSurfaceField.setCustomValidity("Completar la superficie principal del envase final.");
   } else if (!Number.isFinite(value) || value <= 0) {
     productSurfaceField.setCustomValidity("La superficie del envase debe ser mayor a cero.");
+  } else if (value <= 10) {
+    productSurfaceField.setCustomValidity("Los envases de hasta 10 cm² llevan microsello, que este generador no arma.");
   } else {
     productSurfaceField.setCustomValidity("");
   }

@@ -1127,8 +1127,7 @@ select:user-invalid {
   content: " ↓";
 }
 
-.labels-stage[data-template="frasco"] .octagon-caption,
-.labels-stage[data-template="panificacionCookies"] .octagon-caption {
+.labels-stage[data-template="frasco"] .octagon-caption {
   text-align: center;
 }
 
@@ -1229,19 +1228,22 @@ select:user-invalid {
   width: max-content;
   max-width: 100%;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: var(--octagon-gap);
-  flex-wrap: wrap;
-  align-items: start;
-  justify-content: flex-end;
   transform: none;
 }
 
-.labels-stage[data-template="frasco"] .octagon-strip,
-.labels-stage[data-template="panificacionCookies"] .octagon-strip {
+.octagon-row {
+  display: flex;
+  gap: var(--octagon-gap);
+}
+
+/* Envases cilíndricos o cónicos: margen superior central. */
+.labels-stage[data-template="frasco"] .octagon-strip {
   left: 50%;
   right: auto;
   top: 3px;
-  justify-content: center;
   transform: translateX(-50%);
 }
 
@@ -1911,11 +1913,9 @@ select:user-invalid {
     margin-bottom: 0;
   }
 
+  /* La medida de los octógonos es sólo una guía en pantalla: no se imprime. */
   .octagon-caption {
-    margin: 0 0 1.5mm;
-    font-size: 9pt;
-    font-weight: 600;
-    color: #000;
+    display: none;
   }
 
   .labels-stage > .label:last-child {
