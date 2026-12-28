@@ -43,7 +43,7 @@ El generador permite dos modos:
 
 La superficie normativa corresponde al envase/producto final, no al area de la etiqueta. Los envases de hasta 10 cm2 llevan microsello, que el generador no arma.
 
-Disposicion segun el Anexo II (IF-2022-24456831-APN-DNAIENT#MS): siempre sobre el margen superior derecho, en todos los formatos; en una sola fila y, solo si no entran, en 2+1, 2+2, 3+2 o 2+2+1, y por ultimo en columna.
+Disposicion segun el Anexo II (IF-2022-24456831-APN-DNAIENT#MS): margen superior derecho, o superior central en frascos; en una sola fila y, solo si no entran, en 2+1, 2+2, 3+2 o 2+2+1, y por ultimo en columna.
 
 La medida de los octogonos se ve en la vista previa, pero no sale impresa ni en el PDF.
 
