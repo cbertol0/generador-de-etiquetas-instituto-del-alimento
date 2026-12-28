@@ -51,7 +51,7 @@
             </span>
             <div class="import-copy">
               <h2 id="importTitle">Cargar desde el formulario PDF</h2>
-              <p>Elegí el PDF del Instituto (podés elegir varios). Se completan todos los datos; después sólo falta el logo y tildar los octógonos.</p>
+              <p>Elegí el PDF del Instituto (podés elegir varios). Se completan todos los datos; después sólo faltan las medidas, el logo y tildar los octógonos.</p>
             </div>
             <button class="primary" type="button" id="importPdfBtn">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg>
@@ -77,37 +77,67 @@
           <div class="step-head">
             <span class="step-num">1</span>
             <div>
-              <h2>Formato</h2>
-              <p>Define el tamaño de las dos etiquetas y de los octógonos.</p>
+              <h2>Medidas</h2>
+              <p>Con estas medidas se calcula el tamaño y el lugar de los octógonos.</p>
             </div>
           </div>
-          <div class="field-grid">
+          <fieldset class="form-group">
+            <legend>Etiqueta</legend>
+            <div class="field-grid">
+              <label>
+                Ancho de la etiqueta
+                <span class="suffix-field">
+                  <input name="labelWidth" type="number" min="4" max="18" step="any" placeholder="Ej: 10" required>
+                  <span>cm</span>
+                </span>
+              </label>
+              <label>
+                Alto de la etiqueta
+                <span class="suffix-field">
+                  <input name="labelHeight" type="number" min="4" max="26" step="any" placeholder="Ej: 10" required>
+                  <span>cm</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend>Envase</legend>
             <label>
-              Categoría y formato
-              <select name="labelTemplate" required>
-                <option value="" selected disabled>Seleccionar tipo de etiqueta</option>
-                <option value="frasco">Frascos · 6 × 7 cm</option>
-                <option value="panificacionOtros">Panificación / Otros · 10 × 10 cm</option>
-                <option value="panificacionBudines">Panificación / Budines · 10 × 5 cm</option>
-                <option value="panificacionCookies">Panificación / Cookies · 7 × 7 cm</option>
+              Tipo de envase
+              <select name="packShape" required>
+                <option value="" selected disabled>Seleccionar tipo de envase</option>
+                <option value="plano">Plano (bolsa, caja, bandeja)</option>
+                <option value="cilindrico">Cilíndrico o cónico (frasco, pote, botella)</option>
               </select>
             </label>
-            <label>
-              Tamaño de octógonos
-              <select name="octagonMode" required>
-                <option value="provisorio" selected>Provisorio (para diseñar)</option>
-                <option value="normativo">Calcular por superficie del envase</option>
-              </select>
-            </label>
-          </div>
-          <label class="surface-field" data-surface-field>
-            Superficie de la cara principal del envase
-            <span class="suffix-field">
-              <input name="productSurface" type="number" min="0.01" step="0.01" placeholder="Ej: 42">
-              <span>cm²</span>
-            </span>
-            <span class="field-help">Usar la superficie expuesta principal del producto terminado, no el área de la etiqueta.</span>
-          </label>
+            <div class="field-grid" data-pack-measures hidden>
+              <label data-pack="plano">
+                Ancho del frente del envase
+                <span class="suffix-field">
+                  <input name="packWidth" type="number" min="0.1" step="any" placeholder="Ej: 15" required>
+                  <span>cm</span>
+                </span>
+                <span class="field-help">La cara que ve quien compra, cerrada y con el producto adentro.</span>
+              </label>
+              <label data-pack="cilindrico">
+                Contorno del envase
+                <span class="suffix-field">
+                  <input name="packPerimeter" type="number" min="0.1" step="any" placeholder="Ej: 30" required>
+                  <span>cm</span>
+                </span>
+                <span class="field-help">La vuelta completa, medida con centímetro a media altura.</span>
+              </label>
+              <label>
+                Alto del envase
+                <span class="suffix-field">
+                  <input name="packHeight" type="number" min="0.1" step="any" placeholder="Ej: 10" required>
+                  <span>cm</span>
+                </span>
+                <span class="field-help">Medir el envase, no la etiqueta.</span>
+              </label>
+            </div>
+            <p class="pack-result" id="packResult" aria-live="polite" hidden></p>
+          </fieldset>
         </form>
 
         <div class="tabs" role="tablist" aria-label="Secciones">
@@ -287,7 +317,7 @@
           <div class="preview-head">
             <div>
               <h2>Vista previa</h2>
-              <p id="labelSizeHint">Elegir categoría y formato para comenzar</p>
+              <p id="labelSizeHint">Cargar las medidas para comenzar</p>
             </div>
           </div>
 
@@ -320,6 +350,7 @@
             </article>
             </div>
 
+            <div class="label-unit">
             <article class="label label-back" data-label="back">
               <section class="ingredients">
                 <p><strong>Ingredientes:</strong> <span data-bind="ingredientes"></span></p>
@@ -355,6 +386,7 @@
                 </aside>
               </div>
             </article>
+            </div>
           </div>
         </div>
       </section>

@@ -732,6 +732,19 @@ select:user-invalid {
   display: none;
 }
 
+.pack-result {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.pack-result[hidden],
+[data-pack-measures][hidden] {
+  display: none;
+}
+
 .is-hidden {
   display: none !important;
 }
@@ -1020,6 +1033,10 @@ select:user-invalid {
   margin-top: 16px;
 }
 
+/* ---------- Etiquetas ----------
+   Las medidas, la escala de los textos y la disposición (fila o columna) las calcula
+   script.js según el ancho y el alto cargados. */
+
 .labels-stage {
   display: flex;
   align-items: flex-start;
@@ -1030,46 +1047,24 @@ select:user-invalid {
   --label-h: 10cm;
   --front-top-space: 1.58cm;
   --octagon-size: 1.65cm;
-  --octagon-gap: 0;
-  --label-font-factor: 1;
-  --back-font-factor: 1;
+  --front-scale: 1;
+  --back-scale: 1;
+  --logo-size: 3.55cm;
+  --preview-scale: 1;
 }
 
-.labels-stage[data-template="frasco"] {
-  --label-w: 6cm;
-  --label-h: 7cm;
-  --front-top-space: 1.22cm;
-  --octagon-size: 1.18cm;
-  --octagon-gap: 0;
-  --label-font-factor: 0.78;
-  --back-font-factor: 0.72;
-}
-
-.labels-stage[data-template="panificacionBudines"] {
-  --label-w: 10cm;
-  --label-h: 5cm;
-  --front-top-space: 1.06cm;
-  --octagon-size: 1.08cm;
-  --octagon-gap: 0;
-  --label-font-factor: 0.72;
-  --back-font-factor: 0.7;
-}
-
-.labels-stage[data-template="panificacionCookies"] {
-  --label-w: 7cm;
-  --label-h: 7cm;
-  --front-top-space: 1.12cm;
-  --octagon-size: 1.05cm;
-  --octagon-gap: 0;
-  --label-font-factor: 0.78;
-  --back-font-factor: 0.9;
+.label-unit {
+  flex: 0 0 auto;
+  width: calc(var(--label-w) * var(--preview-scale));
 }
 
 .label {
   position: relative;
   width: var(--label-w);
   height: var(--label-h);
-  flex: 0 0 auto;
+  margin-bottom: calc(var(--label-h) * (var(--preview-scale) - 1));
+  transform: scale(var(--preview-scale));
+  transform-origin: top left;
   background: #fff;
   color: #111;
   border: 0.04cm solid #111;
@@ -1082,36 +1077,6 @@ select:user-invalid {
 .label.is-overflowing {
   outline: 0.08cm solid #a7342a;
   outline-offset: 0.04cm;
-}
-
-@media screen and (min-width: 1181px) {
-  .preview .label {
-    width: var(--label-w);
-    height: var(--label-h);
-    transform: scale(1.2);
-    transform-origin: top left;
-    margin-right: calc(var(--label-w) * 0.2 + 18px);
-    margin-bottom: calc(var(--label-h) * 0.2 + 18px);
-  }
-
-  .preview .label-unit {
-    width: calc(var(--label-w) * 1.2);
-  }
-
-  .preview .label-unit .label {
-    margin-right: 0;
-  }
-
-  .preview .label-unit {
-    margin-right: 18px;
-  }
-}
-
-.label-unit {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 auto;
-  width: var(--label-w);
 }
 
 .octagon-caption {
@@ -1127,23 +1092,30 @@ select:user-invalid {
   content: " ↓";
 }
 
-.labels-stage[data-template="frasco"] .octagon-caption {
+.labels-stage[data-seals="centro"] .octagon-caption {
   text-align: center;
 }
 
+/* ---------- Frente ---------- */
+
 .label-front {
-  overflow: visible;
   padding-top: var(--front-top-space);
 }
 
 .front-body {
   height: 100%;
   display: grid;
-  grid-template-columns: 48% 52%;
+  grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
   align-items: center;
-  padding: 0.48cm;
+  padding: 0.2cm 0.34cm 0.28cm;
   gap: 0.22cm;
   overflow: hidden;
+}
+
+.labels-stage[data-front="columna"] .front-body {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-evenly;
+  gap: 0.12cm;
 }
 
 .logo-block {
@@ -1152,28 +1124,26 @@ select:user-invalid {
   align-items: center;
   justify-content: center;
   min-width: 0;
-  gap: 0.18cm;
+  gap: calc(0.12cm * var(--front-scale));
   text-align: center;
 }
 
 .logo-block img {
-  width: calc(3.55cm * var(--label-font-factor));
-  height: calc(3.55cm * var(--label-font-factor));
+  width: var(--logo-size);
+  height: var(--logo-size);
   object-fit: contain;
 }
 
 .logo-block strong {
   max-width: 100%;
-  font-size: calc(0.58cm * var(--label-font-factor));
-  font-weight: 500;
+  font-size: calc(0.58cm * var(--front-scale) * var(--brand-scale, 1));
   letter-spacing: 0;
   line-height: 1;
-  overflow-wrap: anywhere;
 }
 
 .logo-block span {
-  font-size: calc(0.145cm * var(--label-font-factor));
-  letter-spacing: 0.055cm;
+  font-size: calc(0.145cm * var(--front-scale));
+  letter-spacing: 0.05cm;
 }
 
 .product-copy {
@@ -1181,23 +1151,24 @@ select:user-invalid {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.1cm;
+  gap: calc(0.1cm * var(--front-scale));
   min-width: 0;
-  height: 100%;
   text-align: center;
 }
 
 .product-copy h2 {
-  margin: 0 0 0.12cm;
-  font-size: calc(0.32cm * var(--label-font-factor));
-  line-height: 1.28;
-  font-weight: 800;
-  overflow-wrap: anywhere;
+  margin: 0 0 calc(0.1cm * var(--front-scale));
+  font-size: calc(0.32cm * var(--front-scale));
+  line-height: 1.25;
 }
 
 .product-copy p {
-  font-size: calc(0.18cm * var(--label-font-factor));
+  font-size: calc(0.18cm * var(--front-scale));
   line-height: 1.15;
+}
+
+/* Sólo cuando una palabra sola no entra en el ancho de la etiqueta. */
+.labels-stage.is-breaking-words .front-body * {
   overflow-wrap: anywhere;
 }
 
@@ -1214,33 +1185,30 @@ select:user-invalid {
 }
 
 .social-line svg {
-  width: 0.22cm;
-  height: 0.22cm;
-  flex: 0 0 0.22cm;
+  width: calc(0.22cm * var(--front-scale));
+  height: calc(0.22cm * var(--front-scale));
+  flex: 0 0 auto;
   fill: currentColor;
 }
 
+/* ---------- Octógonos ---------- */
+
 .octagon-strip {
   position: absolute;
-  left: auto;
   right: 0;
   top: 0;
   width: max-content;
-  max-width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--octagon-gap);
-  transform: none;
 }
 
 .octagon-row {
   display: flex;
-  gap: var(--octagon-gap);
 }
 
 /* Envases cilíndricos o cónicos: margen superior central. */
-.labels-stage[data-template="frasco"] .octagon-strip {
+.labels-stage[data-seals="centro"] .octagon-strip {
   left: 50%;
   right: auto;
   top: 3px;
@@ -1252,23 +1220,24 @@ select:user-invalid {
   width: var(--octagon-size);
   height: var(--octagon-size);
   flex: 0 0 var(--octagon-size);
-  aspect-ratio: 1;
   object-fit: contain;
 }
+
+/* ---------- Dorso ---------- */
 
 .label-back {
   display: flex;
   flex-direction: column;
-  padding: 0.27cm 0.3cm;
-  gap: 0.23cm;
-  font-size: calc(0.22cm * var(--back-font-factor));
-  line-height: 1.25;
+  padding: 0.16cm 0.2cm;
+  gap: calc(0.1cm * var(--back-scale));
+  font-size: calc(0.2cm * var(--back-scale));
+  line-height: 1.12;
 }
 
 .ingredients p {
-  font-size: calc(0.16cm * var(--back-font-factor));
-  line-height: 1.32;
-  overflow-wrap: anywhere;
+  font-size: calc(0.18cm * var(--back-scale));
+  line-height: 1.12;
+  overflow-wrap: break-word;
 }
 
 .ingredients .allergen-line {
@@ -1276,14 +1245,19 @@ select:user-invalid {
 }
 
 .ingredients strong {
-  font-size: calc(0.18cm * var(--back-font-factor));
+  font-size: calc(0.2cm * var(--back-scale));
 }
 
 .back-grid {
   display: grid;
-  grid-template-columns: 61% 1fr;
-  gap: 0.36cm;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(0.1cm * var(--back-scale));
   align-items: start;
+}
+
+.labels-stage[data-back="fila"] .back-grid {
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  gap: 0.18cm;
 }
 
 .nutrition-box {
@@ -1295,32 +1269,29 @@ select:user-invalid {
   flex-direction: column;
   align-items: center;
   border-bottom: 0.03cm solid #111;
-  padding: 0.04cm;
-  font-size: calc(0.22cm * var(--back-font-factor));
+  padding: calc(0.025cm * var(--back-scale));
+  font-size: calc(0.22cm * var(--back-scale));
   line-height: 1.1;
   text-align: center;
 }
 
 .nutrition-box header strong {
-  font-size: calc(0.23cm * var(--back-font-factor));
+  font-size: calc(0.23cm * var(--back-scale));
 }
 
 .nutrition-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: calc(0.21cm * var(--back-font-factor));
-  line-height: 1.05;
+  font-size: calc(0.21cm * var(--back-scale));
+  line-height: 1.02;
 }
 
 .nutrition-table th,
 .nutrition-table td {
   border: 0.03cm solid #111;
-  padding: 0.035cm 0.05cm;
+  padding: calc(0.018cm * var(--back-scale)) 0.035cm;
   text-align: center;
   white-space: nowrap;
-  word-break: keep-all;
-  overflow-wrap: normal;
-  hyphens: none;
 }
 
 .nutrition-table th:first-child,
@@ -1337,41 +1308,38 @@ select:user-invalid {
 .nutrition-table th:last-child,
 .nutrition-table td:last-child {
   width: 23%;
-  white-space: nowrap;
 }
 
 .daily-note {
-  padding: 0.06cm 0.12cm;
-  font-size: calc(0.19cm * var(--back-font-factor));
-  line-height: 1.16;
+  padding: calc(0.03cm * var(--back-scale)) 0.06cm;
+  font-size: calc(0.18cm * var(--back-scale));
+  line-height: 1.08;
   text-align: justify;
 }
 
 .maker-data {
-  display: flex;
-  flex-direction: column;
-  gap: 0.18cm;
-  padding-top: 0.32cm;
-  font-size: calc(0.2cm * var(--back-font-factor));
-  line-height: 1.35;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(0.06cm * var(--back-scale)) 0.25cm;
+  font-size: calc(0.2cm * var(--back-scale));
+  line-height: 1.15;
 }
 
 .maker-data p {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.maker-data p:first-child,
+.maker-data dl,
+.maker-data .sale-note {
+  grid-column: 1 / -1;
 }
 
 .maker-data dl {
-  display: flex;
-  flex-direction: column;
-  gap: 0.28cm;
-  margin: 0.38cm 0 0;
-}
-
-.maker-data div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.06cm;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.08cm 0.25cm;
+  margin: 0;
 }
 
 .maker-data dt,
@@ -1379,308 +1347,21 @@ select:user-invalid {
   margin: 0;
 }
 
+/* Lugar para sellar la fecha a mano cuando queda vacía. */
 .maker-data dd {
-  min-width: 1.55cm;
-  text-align: center;
+  min-height: calc(0.4cm * var(--back-scale));
 }
 
-.sale-note {
-  margin-top: 0.2cm;
+.labels-stage[data-back="fila"] .maker-data,
+.labels-stage[data-back="fila"] .maker-data dl {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.labels-stage[data-template="frasco"] .front-body {
-  grid-template-columns: 1fr;
-  grid-template-rows: auto 1fr;
-  padding: 0.34cm;
+.labels-stage[data-back="fila"] .maker-data {
+  gap: calc(0.12cm * var(--back-scale));
 }
 
-.labels-stage[data-template="panificacionOtros"] .label-back {
-  padding-top: 0.22cm;
-  padding-bottom: 0.2cm;
-  gap: 0.14cm;
-}
-
-.labels-stage[data-template="panificacionOtros"] .ingredients p {
-  line-height: 1.22;
-}
-
-.labels-stage[data-template="panificacionOtros"] .back-grid {
-  grid-template-columns: 1fr;
-  gap: 0.14cm;
-  justify-items: center;
-}
-
-.labels-stage[data-template="panificacionOtros"] .nutrition-box {
-  width: calc(var(--label-w) - 0.6cm);
-  max-width: 100%;
-}
-
-.labels-stage[data-template="panificacionOtros"] .maker-data {
-  width: 7.2cm;
-  max-width: 100%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.07cm 0.35cm;
-  padding-top: 0;
-}
-
-.labels-stage[data-template="panificacionOtros"] .maker-data p,
-.labels-stage[data-template="panificacionOtros"] .maker-data dl {
-  margin: 0;
-}
-
-.labels-stage[data-template="panificacionOtros"] .maker-data p:first-child,
-.labels-stage[data-template="panificacionOtros"] .maker-data .sale-note {
-  grid-column: 1 / -1;
-}
-
-.labels-stage[data-template="panificacionOtros"] .maker-data dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.12cm 1.05cm;
-  width: 100%;
-}
-
-.labels-stage[data-template="panificacionOtros"] .maker-data div {
-  gap: 0.03cm;
-}
-
-.labels-stage[data-template="panificacionOtros"] .maker-data dd {
-  min-width: 2.25cm;
-  min-height: 0.42cm;
-}
-
-.labels-stage[data-template="frasco"] .logo-block {
-  gap: 0.055cm;
-}
-
-.labels-stage[data-template="frasco"] .logo-block img {
-  width: 2.15cm;
-  height: 2.15cm;
-}
-
-.labels-stage[data-template="frasco"] .logo-block span {
-  font-size: 0.1cm;
-  letter-spacing: 0.04cm;
-}
-
-.labels-stage[data-template="frasco"] .product-copy h2 {
-  font-size: 0.24cm;
-  line-height: 1.22;
-}
-
-.labels-stage[data-template="frasco"] .back-grid {
-  grid-template-columns: 1fr;
-  gap: 0.06cm;
-}
-
-.labels-stage[data-template="frasco"] .label-back {
-  padding: 0.12cm 0.14cm;
-  gap: 0.06cm;
-  line-height: 1.1;
-}
-
-.labels-stage[data-template="frasco"] .ingredients p {
-  line-height: 1.1;
-}
-
-.labels-stage[data-template="frasco"] .nutrition-box header {
-  padding: 0.02cm;
-}
-
-.labels-stage[data-template="frasco"] .nutrition-table {
-  line-height: 1;
-}
-
-.labels-stage[data-template="frasco"] .nutrition-table th,
-.labels-stage[data-template="frasco"] .nutrition-table td {
-  padding: 0.012cm 0.025cm;
-}
-
-.labels-stage[data-template="frasco"] .daily-note {
-  padding: 0.025cm 0.05cm;
-  line-height: 1.05;
-}
-
-.labels-stage[data-template="frasco"] .maker-data {
-  gap: 0.075cm;
-  padding-top: 0;
-  font-size: calc(0.225cm * var(--back-font-factor));
-  line-height: 1.18;
-}
-
-.labels-stage[data-template="frasco"] .maker-data dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.09cm 0.18cm;
-  margin-top: 0.05cm;
-}
-
-.labels-stage[data-template="frasco"] .maker-data div {
-  gap: 0.035cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .front-body {
-  grid-template-columns: 46% 54%;
-  padding: 0.2cm 0.28cm 0.28cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .logo-block {
-  gap: 0.07cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .logo-block img {
-  width: 2.1cm;
-  height: 2.1cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .logo-block span {
-  font-size: 0.105cm;
-  letter-spacing: 0.045cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .product-copy h2 {
-  font-size: 0.25cm;
-  line-height: 1.22;
-}
-
-.labels-stage[data-template="panificacionCookies"] .product-copy {
-  transform: translateX(-0.22cm);
-}
-
-.labels-stage[data-template="panificacionCookies"] .back-grid {
-  grid-template-columns: 1fr;
-  gap: 0.06cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .label-back {
-  padding: 0.12cm 0.14cm;
-  gap: 0.06cm;
-  line-height: 1.08;
-}
-
-.labels-stage[data-template="panificacionCookies"] .ingredients p {
-  line-height: 1.08;
-}
-
-.labels-stage[data-template="panificacionCookies"] .nutrition-box {
-  border-width: 0.015cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .nutrition-box header {
-  border-bottom-width: 0.015cm;
-  padding: 0.018cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .nutrition-table {
-  font-size: calc(0.19cm * var(--back-font-factor));
-  line-height: 0.98;
-}
-
-.labels-stage[data-template="panificacionCookies"] .nutrition-table th,
-.labels-stage[data-template="panificacionCookies"] .nutrition-table td {
-  border-width: 0.015cm;
-  padding: 0.008cm 0.02cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .daily-note {
-  font-size: calc(0.17cm * var(--back-font-factor));
-  padding: 0.02cm 0.045cm;
-  line-height: 1.03;
-}
-
-.labels-stage[data-template="panificacionCookies"] .maker-data {
-  gap: 0.035cm;
-  padding-top: 0;
-  font-size: calc(0.18cm * var(--back-font-factor));
-  line-height: 1.08;
-}
-
-.labels-stage[data-template="panificacionCookies"] .maker-data dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.03cm 0.1cm;
-  margin-top: 0.02cm;
-}
-
-.labels-stage[data-template="panificacionCookies"] .maker-data div {
-  gap: 0.02cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .front-body {
-  grid-template-columns: 47% 53%;
-  padding: 0.18cm 0.34cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .logo-block img {
-  width: 2.1cm;
-  height: 2.1cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .logo-block span {
-  font-size: 0.105cm;
-  letter-spacing: 0.045cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .product-copy h2 {
-  font-size: 0.23cm;
-  line-height: 1.2;
-}
-
-.labels-stage[data-template="panificacionBudines"] .label-back {
-  padding: 0.12cm 0.18cm;
-  gap: 0.06cm;
-  line-height: 1.08;
-}
-
-.labels-stage[data-template="panificacionBudines"] .ingredients p {
-  font-size: calc(0.18cm * var(--back-font-factor));
-  line-height: 1.08;
-}
-
-.labels-stage[data-template="panificacionBudines"] .ingredients strong {
-  font-size: calc(0.2cm * var(--back-font-factor));
-}
-
-.labels-stage[data-template="panificacionBudines"] .back-grid {
-  grid-template-columns: minmax(0, 62%) minmax(0, 1fr);
-  gap: 0.16cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .nutrition-box header {
-  padding: 0.018cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .nutrition-table {
-  line-height: 1;
-}
-
-.labels-stage[data-template="panificacionBudines"] .nutrition-table th,
-.labels-stage[data-template="panificacionBudines"] .nutrition-table td {
-  padding: 0.01cm 0.025cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .daily-note {
-  padding: 0.02cm 0.05cm;
-  line-height: 1.04;
-}
-
-.labels-stage[data-template="panificacionBudines"] .maker-data {
-  gap: 0.04cm;
-  padding-top: 0.18cm;
-  font-size: calc(0.245cm * var(--back-font-factor));
-  line-height: 1.08;
-}
-
-.labels-stage[data-template="panificacionBudines"] .maker-data dl {
-  gap: 0.38cm;
-  margin-top: 0.08cm;
-}
-
-.labels-stage[data-template="panificacionBudines"] .sale-note {
-  margin-top: 0.32cm;
-}
-
+/* ---------- Pantallas chicas ---------- */
 
 @media (max-width: 1180px) {
   .app {
@@ -1704,13 +1385,6 @@ select:user-invalid {
 }
 
 @media (max-width: 720px) {
-  .label {
-    transform: scale(0.82);
-    transform-origin: top left;
-    margin-right: -1.8cm;
-    margin-bottom: -1.8cm;
-  }
-
   .file-actions button {
     width: 38px;
     padding: 0;
@@ -1792,12 +1466,6 @@ select:user-invalid {
   .vd-field input[type="number"] {
     max-width: none;
   }
-
-  .label {
-    transform: scale(0.72);
-    margin-right: -2.8cm;
-    margin-bottom: -2.8cm;
-  }
 }
 
 @page {
@@ -1854,78 +1522,36 @@ select:user-invalid {
 
   .labels-stage {
     display: block;
-    width: var(--label-w);
-    max-width: none;
-    margin: 0 auto;
-  }
-
-  .label {
-    display: block;
-    width: var(--label-w);
-    height: var(--label-h);
-    transform: none;
-    margin: 0 auto 8mm;
-    border: 1.2pt solid #000;
-    outline: 1.2pt solid #000;
-    outline-offset: -1.2pt;
-    box-shadow: none;
-    break-after: auto;
-    page-break-after: auto;
-  }
-
-  .nutrition-box,
-  .nutrition-table th,
-  .nutrition-table td {
-    border-color: #000;
-    border-width: 1.1pt;
-  }
-
-  .nutrition-box {
-    border-style: solid;
-  }
-
-  .nutrition-table th,
-  .nutrition-table td {
-    border-style: solid;
-    white-space: nowrap;
-    word-break: keep-all;
-    overflow-wrap: normal;
-    hyphens: none;
-  }
-
-  .labels-stage[data-template="panificacionCookies"] .nutrition-box,
-  .labels-stage[data-template="panificacionCookies"] .nutrition-table th,
-  .labels-stage[data-template="panificacionCookies"] .nutrition-table td {
-    border-width: 0.6pt;
-  }
-
-  .labels-stage[data-template="panificacionCookies"] .nutrition-box header {
-    border-bottom-width: 0.6pt;
+    width: auto;
   }
 
   .label-unit {
-    display: block;
     width: var(--label-w);
     margin: 0 auto 8mm;
+    break-inside: avoid;
   }
 
-  .label-unit .label {
+  .label-unit:last-child {
     margin-bottom: 0;
+  }
+
+  .label {
+    margin: 0;
+    transform: none;
+    border-color: #000;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .nutrition-box,
+  .nutrition-box header,
+  .nutrition-table th,
+  .nutrition-table td {
+    border-color: #000;
   }
 
   /* La medida de los octógonos es sólo una guía en pantalla: no se imprime. */
   .octagon-caption {
     display: none;
-  }
-
-  .labels-stage > .label:last-child {
-    margin-bottom: 0;
-    break-after: auto;
-    page-break-after: auto;
-  }
-
-  .label-front,
-  .label-back {
-    display: block;
   }
 }

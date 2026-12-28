@@ -1,12 +1,15 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "2.10";
+const APP_VERSION = "3.0";
 const APP_AUTHOR = "Claudio Bertolin";
 const APP_UPDATED = "28/12/2026";
 
 const defaults = {
-  labelTemplate: "",
-  octagonMode: "provisorio",
-  productSurface: "",
+  labelWidth: "",
+  labelHeight: "",
+  packShape: "",
+  packWidth: "",
+  packPerimeter: "",
+  packHeight: "",
   marca: "ALGO DULCE",
   rubro: "REPOSTERÍA",
   producto: "Alfajor relleno de dulce de leche con baño de producto de repostería semiamargo",
@@ -85,47 +88,17 @@ const sealLabels = [
   ["excesoCalorias", "Exceso en calorías", "octogono-excesoencalorias.png"]
 ];
 
-const labelTemplates = {
-  frasco: {
-    hint: "Frascos · 6 × 7 cm",
-    widthCm: 6,
-    heightCm: 7,
-    provisionalOctagonCm: 0.78,
-    logoMax: 0.42,
-    logoMin: 0.22,
-    productMax: 0.24,
-    productMin: 0.16
-  },
-  panificacionOtros: {
-    hint: "Panificación / Otros · 10 × 10 cm",
-    widthCm: 10,
-    heightCm: 10,
-    provisionalOctagonCm: 1.15,
-    logoMax: 0.52,
-    logoMin: 0.28,
-    productMax: 0.32,
-    productMin: 0.2
-  },
-  panificacionBudines: {
-    hint: "Panificación / Budines · 10 × 5 cm",
-    widthCm: 10,
-    heightCm: 5,
-    provisionalOctagonCm: 0.85,
-    logoMax: 0.36,
-    logoMin: 0.2,
-    productMax: 0.23,
-    productMin: 0.16
-  },
-  panificacionCookies: {
-    hint: "Panificación / Cookies · 7 × 7 cm",
-    widthCm: 7,
-    heightCm: 7,
-    provisionalOctagonCm: 0.72,
-    logoMax: 0.4,
-    logoMin: 0.22,
-    productMax: 0.25,
-    productMin: 0.16
-  }
+const MEASURE_FIELDS = ["labelWidth", "labelHeight", "packShape", "packWidth", "packPerimeter", "packHeight"];
+
+// Medida que se muestra en la vista previa hasta que se cargan las de la etiqueta.
+const PREVIEW_LABEL_CM = 10;
+
+// Formatos fijos de las versiones anteriores a la 3.0: sirven para abrir los datos guardados con ellas.
+const legacyTemplates = {
+  frasco: { labelWidth: "6", labelHeight: "7", packShape: "cilindrico" },
+  panificacionOtros: { labelWidth: "10", labelHeight: "10", packShape: "plano" },
+  panificacionBudines: { labelWidth: "10", labelHeight: "5", packShape: "plano" },
+  panificacionCookies: { labelWidth: "7", labelHeight: "7", packShape: "plano" }
 };
 
 const octagonSizeTable = [
@@ -148,10 +121,11 @@ const octagonSizeTable = [
 
 const forms = document.querySelectorAll("form");
 const fields = document.querySelectorAll("input[name], textarea[name], select[name]");
-const labelTemplateField = document.querySelector("select[name='labelTemplate']");
-const octagonModeField = document.querySelector("select[name='octagonMode']");
-const productSurfaceField = document.querySelector("input[name='productSurface']");
-const surfaceFieldWrap = document.querySelector("[data-surface-field]");
+const measureField = (name) => document.querySelector(`[name='${name}']`);
+const packShapeField = measureField("packShape");
+const packHeightField = measureField("packHeight");
+const packMeasures = document.querySelector("[data-pack-measures]");
+const packResult = document.querySelector("#packResult");
 const allergensField = document.querySelector("textarea[name='alergenos']");
 const nutritionRows = document.querySelector("#nutritionRows");
 const octagonStrip = document.querySelector("[data-octagons]");
@@ -259,37 +233,145 @@ function syncDailyValueControls() {
   });
 }
 
-function fitText(element, max, min) {
-  element.style.fontSize = `${max}cm`;
-  const limit = element.parentElement.clientWidth;
-  while (element.scrollWidth > limit && parseFloat(element.style.fontSize) > min) {
-    element.style.fontSize = `${parseFloat(element.style.fontSize) - 0.03}cm`;
-  }
-}
-
 function renderNutrition(state) {
   nutritionRows.innerHTML = nutritionLabels
     .map(([key, vdKey, label]) => `<tr><td>${label}</td><td>${escapeHtml(state[key])}</td><td>${escapeHtml(state[vdKey])}</td></tr>`)
     .join("");
 }
 
-function overflows(element, tolerance = 8) {
-  return element.scrollHeight > element.clientHeight + tolerance || element.scrollWidth > element.clientWidth + tolerance;
+// ---------- Adaptar el contenido a la medida de la etiqueta ----------
+// Todos los tamaños de texto del CSS se multiplican por --front-scale o --back-scale.
+// Se busca la escala más grande que entre, sin bajar del mínimo legible.
+
+const FRONT_SCALE_MIN = 0.78;
+const BACK_SCALE_MIN = 0.72;
+const LOGO_BASE_CM = 3.55;
+const LOGO_MIN_CM = 1.2;
+
+const frontLabel = document.querySelector(".label-front");
+const frontBody = document.querySelector(".front-body");
+const logoBlock = document.querySelector(".logo-block");
+const brandName = document.querySelector(".logo-block strong");
+const productCopy = document.querySelector(".product-copy");
+const backLabel = document.querySelector(".label-back");
+const labelFit = { front: true, back: true };
+
+function largestThatFits(min, max, fits) {
+  if (!fits(min)) return 0;
+  if (fits(max)) return max;
+  let low = min;
+  let high = max;
+  for (let step = 0; step < 7; step += 1) {
+    const middle = (low + high) / 2;
+    if (fits(middle)) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+function setFront(layout, scale, logoCm) {
+  stage.dataset.front = layout;
+  stage.style.setProperty("--front-scale", scale);
+  stage.style.setProperty("--logo-size", `${logoCm}cm`);
+  // La marca se achica sola si es larga, sin arrastrar al resto del texto.
+  let brandScale = 1;
+  brandName.style.setProperty("--brand-scale", brandScale);
+  while (brandName.scrollWidth > logoBlock.clientWidth && brandScale > 0.45) {
+    brandScale -= 0.05;
+    brandName.style.setProperty("--brand-scale", brandScale);
+  }
+}
+
+const hasWideChild = (block) => [block, ...block.children].some((node) => node.scrollWidth > block.clientWidth + 1);
+
+function frontFits() {
+  const style = getComputedStyle(frontBody);
+  const available = frontBody.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const needed = stage.dataset.front === "columna"
+    ? logoBlock.offsetHeight + productCopy.offsetHeight + parseFloat(style.rowGap)
+    : Math.max(logoBlock.offsetHeight, productCopy.offsetHeight);
+  return needed <= available + 1 && !hasWideChild(logoBlock) && !hasWideChild(productCopy);
+}
+
+function fitFront(label) {
+  const maxScale = Math.min(1.8, Math.max(1, Math.sqrt(label.widthCm * label.heightCm) / 10));
+  const layouts = label.heightCm > label.widthCm ? ["columna", "fila"] : ["fila", "columna"];
+  const search = () => {
+    let best = null;
+    layouts.forEach((layout) => {
+      let logoCm = 0;
+      let scale = largestThatFits(FRONT_SCALE_MIN, maxScale, (value) => {
+        setFront(layout, value, LOGO_BASE_CM * value);
+        return frontFits();
+      });
+      if (scale) {
+        logoCm = LOGO_BASE_CM * scale;
+      } else {
+        // No entra con el logo completo: texto al mínimo y logo más chico.
+        scale = FRONT_SCALE_MIN;
+        logoCm = largestThatFits(LOGO_MIN_CM, LOGO_BASE_CM * FRONT_SCALE_MIN, (value) => {
+          setFront(layout, scale, value);
+          return frontFits();
+        });
+      }
+      if (logoCm && (!best || logoCm > best.logoCm * 1.05)) best = { layout, scale, logoCm };
+    });
+    return best;
+  };
+  stage.classList.remove("is-breaking-words");
+  let best = search();
+  if (!best) {
+    stage.classList.add("is-breaking-words");
+    best = search();
+  }
+  setFront(best?.layout || layouts[0], best?.scale || FRONT_SCALE_MIN, best?.logoCm || LOGO_MIN_CM);
+  return Boolean(best);
+}
+
+function setBack(layout, scale) {
+  stage.dataset.back = layout;
+  stage.style.setProperty("--back-scale", scale);
+}
+
+function backFits() {
+  const table = backLabel.querySelector(".nutrition-table");
+  const box = backLabel.querySelector(".nutrition-box");
+  return backLabel.scrollHeight <= backLabel.clientHeight + 1
+    && backLabel.scrollWidth <= backLabel.clientWidth + 1
+    && table.offsetWidth <= box.clientWidth + 1
+    && !hasWideChild(backLabel.querySelector(".maker-data"));
+}
+
+function fitBack(label) {
+  const maxScale = Math.min(1.6, Math.max(1, Math.sqrt(label.widthCm * label.heightCm) / 8.5));
+  const layouts = label.widthCm > label.heightCm * 1.3 ? ["fila", "columna"] : ["columna", "fila"];
+  let best = null;
+  layouts.forEach((layout) => {
+    const scale = largestThatFits(BACK_SCALE_MIN, maxScale, (value) => {
+      setBack(layout, value);
+      return backFits();
+    });
+    if (scale && (!best || scale > best.scale * 1.05)) best = { layout, scale };
+  });
+  setBack(best?.layout || layouts[0], best?.scale || BACK_SCALE_MIN);
+  return Boolean(best);
+}
+
+function fitLabels(label) {
+  labelFit.front = fitFront(label);
+  labelFit.back = fitBack(label);
 }
 
 function checkLabelOverflow() {
-  const frontLabel = document.querySelector(".label-front");
-  const frontBody = document.querySelector(".front-body");
-  const backLabel = document.querySelector(".label-back");
-  const frontOverflow = frontBody.scrollHeight > frontBody.clientHeight + 4 || frontBody.clientHeight < frontLabel.clientHeight * 0.35;
-  const backOverflow = overflows(backLabel);
+  const frontOverflow = !labelFit.front;
+  const backOverflow = !labelFit.back;
   frontLabel.classList.toggle("is-overflowing", frontOverflow);
   backLabel.classList.toggle("is-overflowing", backOverflow);
   if (!printMessage.textContent) {
     if (frontOverflow) {
-      setMessage("El frente no tiene lugar suficiente: los octógonos ocupan demasiado o el texto es largo. Revisar formato o superficie.");
+      setMessage("El frente no entra: con esos octógonos falta lugar para el logo y los textos. Usar una etiqueta más grande o acortar los textos.");
     } else if (backOverflow) {
-      setMessage("El dorso excede el espacio disponible. Reducir texto para evitar cortes.");
+      setMessage("El dorso no entra en esa medida. Usar una etiqueta más grande o acortar los textos.");
     }
   }
   return { front: frontOverflow, back: backOverflow };
@@ -311,9 +393,9 @@ function renderOctagonCaption(metrics) {
     return;
   }
   const size = displayNumber(metrics.size);
-  const detail = metrics.mode === "normativo"
-    ? `sup. ${displayNumber(metrics.productSurface)} cm²${metrics.usesAds ? ` · ADS ${displayNumber(metrics.referenceArea)} cm²` : ""}`
-    : "provisorio";
+  const detail = metrics.surface
+    ? `sup. ${displayNumber(metrics.surface)} cm²${metrics.usesAds ? ` · ADS ${displayNumber(metrics.referenceArea)} cm²` : ""}`
+    : "falta medir el envase";
   octagonCaption.textContent = `Octógonos ${size} × ${size} cm · ${detail}`;
   octagonCaption.hidden = false;
 }
@@ -331,32 +413,39 @@ function tableOctagonSize(area) {
   if (row) return row.size;
   if (area > 300) {
     const sealArea = area * 0.05;
-    return Math.ceil(Math.sqrt(sealArea * 1.5) * 1000) / 1000;
+    return Math.ceil(Math.sqrt(sealArea * 1.5) * 10) / 10;
   }
   return 1.1;
 }
 
-function octagonMetrics(state, template) {
-  const count = activeSealCount(state);
-  if (state.octagonMode !== "normativo") {
-    return {
-      count,
-      mode: "provisorio",
-      size: template.provisionalOctagonCm
-    };
-  }
+const roundCm2 = (value) => Math.round(value * 100) / 100;
 
-  const productSurface = Number(state.productSurface);
-  const usesAds = count >= 2 && productSurface >= 20 && productSurface <= 300;
-  const referenceArea = usesAds ? productSurface * 0.65 : productSurface;
+// Superficie de la cara principal según el Anexo II (págs. 15 y 16).
+function packSurface(state) {
+  const height = Number(state.packHeight);
+  const base = state.packShape === "cilindrico" ? Number(state.packPerimeter) / 2 : Number(state.packWidth);
+  if (!state.packShape || !(height > 0) || !(base > 0)) return 0;
+  return roundCm2(base * height);
+}
+
+function labelMeasures(state) {
+  const measure = (value) => (Number(value) > 0 ? Number(value) : PREVIEW_LABEL_CM);
   return {
-    count,
-    mode: "normativo",
-    productSurface,
-    referenceArea,
-    usesAds,
-    size: tableOctagonSize(referenceArea)
+    widthCm: Math.min(18, Math.max(4, measure(state.labelWidth))),
+    heightCm: Math.min(26, Math.max(4, measure(state.labelHeight)))
   };
+}
+
+function octagonMetrics(state, label) {
+  const count = activeSealCount(state);
+  const surface = packSurface(state);
+  // Sin las medidas del envase, la vista previa toma la etiqueta como referencia (no se puede imprimir así).
+  const area = surface || label.widthCm * label.heightCm;
+  // ADS: manual de ANMAT para dos o más sellos. Por encima de 300 cm² el manual fija un único
+  // tamaño (3,9 cm), que es el que da el ADS de 300 cm².
+  const usesAds = count >= 2 && area >= 20;
+  const referenceArea = usesAds ? roundCm2(Math.min(area, 300) * 0.65) : area;
+  return { count, surface, referenceArea, usesAds, size: tableOctagonSize(referenceArea) };
 }
 
 // Disposiciones permitidas por el Anexo II (IF-2022-24456831-APN-DNAIENT#MS, págs. 19 y 20):
@@ -367,43 +456,63 @@ const sealBlocks = {
   5: [[3, 2], [2, 2, 1]]
 };
 
-function sealLayout(count, size, template) {
+function sealLayout(count, size, label) {
   if (!count) return [];
   const labelBorderCm = 0.04;
-  const availableWidth = template.widthCm - labelBorderCm * 2;
+  const availableWidth = label.widthCm - labelBorderCm * 2;
   const fits = (rows) => Math.max(...rows) * size <= availableWidth;
   const column = Array(count).fill(1);
   return [[count], ...(sealBlocks[count] || [])].find(fits) || column;
 }
 
-function applyOctagonSizing(state, template) {
-  const metrics = octagonMetrics(state, template);
-  metrics.rows = sealLayout(metrics.count, metrics.size, template);
-  const sealRows = Math.max(1, metrics.rows.length);
+function applyOctagonSizing(state, label) {
+  const metrics = octagonMetrics(state, label);
+  metrics.rows = sealLayout(metrics.count, metrics.size, label);
+  const sealRows = metrics.rows.length;
+  // Anexo II, pág. 14: cilíndricos y cónicos arriba al centro; el resto, arriba a la derecha.
+  stage.dataset.seals = state.packShape === "cilindrico" ? "centro" : "derecha";
   stage.style.setProperty("--octagon-size", `${metrics.size}cm`);
   stage.style.setProperty("--front-top-space", `${metrics.size * sealRows + 0.18}cm`);
   return metrics;
 }
 
-function syncSurfaceField(state) {
-  const isNormative = state.octagonMode === "normativo";
-  surfaceFieldWrap.classList.toggle("is-hidden", !isNormative);
-  productSurfaceField.required = isNormative;
-  productSurfaceField.disabled = !isNormative;
+function syncPackFields(state) {
+  packMeasures.hidden = !state.packShape;
+  packMeasures.querySelectorAll("[data-pack]").forEach((label) => {
+    const active = label.dataset.pack === state.packShape;
+    label.classList.toggle("is-hidden", !active);
+    label.querySelector("input").disabled = !active;
+  });
+  packHeightField.disabled = !state.packShape;
+}
+
+function renderPackResult(state, metrics) {
+  packResult.hidden = !metrics.surface;
+  if (!metrics.surface) return;
+  const place = state.packShape === "cilindrico" ? "arriba al centro" : "arriba a la derecha";
+  packResult.textContent = metrics.count
+    ? `Cara principal: ${displayNumber(metrics.surface)} cm². Octógonos de ${displayNumber(metrics.size)} cm, ${place}.`
+    : `Cara principal: ${displayNumber(metrics.surface)} cm².`;
+}
+
+// La vista previa se ve al 120 % o, si la etiqueta es grande, al tamaño que entre.
+function applyPreviewScale(label) {
+  const labelPx = (label.widthCm * 96) / 2.54;
+  stage.style.setProperty("--preview-scale", Math.min(1.2, stage.clientWidth / labelPx).toFixed(3));
 }
 
 function render() {
   const state = readState();
-  const template = labelTemplates[state.labelTemplate] || labelTemplates.panificacionOtros;
-  stage.dataset.template = state.labelTemplate || "panificacionOtros";
-  const octagonMetrics = applyOctagonSizing(state, template);
-  const normativeHint = octagonMetrics.mode === "normativo"
-    ? `Superficie del envase ${displayNumber(octagonMetrics.productSurface)} cm² · ${octagonMetrics.usesAds ? `ADS ${displayNumber(octagonMetrics.referenceArea)} cm² · ` : ""}Octógonos de ${displayNumber(octagonMetrics.size)} cm`
-    : `Octógonos provisorios de ${displayNumber(octagonMetrics.size)} cm`;
-  labelSizeHint.textContent = state.labelTemplate
-    ? `${template.hint} · ${normativeHint}`
-    : "Elegir categoría y formato para comenzar";
-  syncSurfaceField(state);
+  const label = labelMeasures(state);
+  stage.style.setProperty("--label-w", `${label.widthCm}cm`);
+  stage.style.setProperty("--label-h", `${label.heightCm}cm`);
+  applyPreviewScale(label);
+  const metrics = applyOctagonSizing(state, label);
+  labelSizeHint.textContent = state.labelWidth && state.labelHeight
+    ? `Etiqueta de ${displayNumber(state.labelWidth)} × ${displayNumber(state.labelHeight)} cm`
+    : "Cargar las medidas para comenzar";
+  syncPackFields(state);
+  renderPackResult(state, metrics);
   document.querySelectorAll("[data-bind]").forEach((node) => {
     node.textContent = state[node.dataset.bind] || "";
   });
@@ -411,10 +520,9 @@ function render() {
     node.classList.toggle("is-empty", !state[node.dataset.optional]);
   });
   renderNutrition(state);
-  renderOctagons(state, octagonMetrics.rows);
-  renderOctagonCaption(octagonMetrics);
-  fitText(document.querySelector(".logo-block strong"), template.logoMax, template.logoMin);
-  fitText(document.querySelector(".product-copy h2"), template.productMax, template.productMin);
+  renderOctagons(state, metrics.rows);
+  renderOctagonCaption(metrics);
+  fitLabels(label);
   checkLabelOverflow();
 }
 
@@ -443,8 +551,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
 forms.forEach((form) => {
   const handleFormUpdate = () => {
     setMessage("");
-    validateLabelTemplateField();
-    validateProductSurfaceField();
+    validatePackFields();
     syncAllergensField();
     syncDailyValueControls();
     render();
@@ -533,30 +640,13 @@ function validateGipField() {
   }
 }
 
-function validateLabelTemplateField() {
-  if (!labelTemplateField.value) {
-    labelTemplateField.setCustomValidity("Elegir qué tipo de etiqueta se va a armar.");
-  } else {
-    labelTemplateField.setCustomValidity("");
-  }
-}
-
-function validateProductSurfaceField() {
-  syncSurfaceField(readState());
-  if (octagonModeField.value !== "normativo") {
-    productSurfaceField.setCustomValidity("");
-    return;
-  }
-  const value = Number(productSurfaceField.value);
-  if (!productSurfaceField.value) {
-    productSurfaceField.setCustomValidity("Completar la superficie principal del envase final.");
-  } else if (!Number.isFinite(value) || value <= 0) {
-    productSurfaceField.setCustomValidity("La superficie del envase debe ser mayor a cero.");
-  } else if (value <= 10) {
-    productSurfaceField.setCustomValidity("Los envases de hasta 10 cm² llevan microsello, que este generador no arma.");
-  } else {
-    productSurfaceField.setCustomValidity("");
-  }
+function validatePackFields() {
+  const state = readState();
+  syncPackFields(state);
+  const surface = packSurface(state);
+  packHeightField.setCustomValidity(surface > 0 && surface <= 10
+    ? "La cara principal da 10 cm² o menos: esos envases llevan microsello, que este generador no arma."
+    : "");
 }
 
 function syncAllergensField() {
@@ -581,11 +671,10 @@ function fieldLabel(field) {
 function firstInvalidManufacturerField() {
   dateFields.forEach(validateDateField);
   validateDateRange();
-  validateLabelTemplateField();
-  validateProductSurfaceField();
+  validatePackFields();
   syncAllergensField();
   validateGipField();
-  return document.querySelector(".editor form :invalid");
+  return document.querySelector(".editor form :is(input, select, textarea):invalid");
 }
 
 function showManufacturerValidation() {
@@ -658,7 +747,8 @@ const gipStartField = document.querySelector("#gipStart");
 const LOGO_PLACEHOLDER = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect x="4" y="4" width="192" height="192" rx="12" fill="#f4f6f8" stroke="#9aa5b1" stroke-width="4" stroke-dasharray="14 10"/><text x="100" y="96" text-anchor="middle" font-family="Arial" font-size="26" font-weight="700" fill="#6b7680">FALTA</text><text x="100" y="128" text-anchor="middle" font-family="Arial" font-size="26" font-weight="700" fill="#6b7680">LOGO</text></svg>'
 );
-const BRAND_FIELDS = ["instagram", "facebook"];
+// Datos que se repiten entre los productos importados: redes y medidas.
+const SHARED_FIELDS = ["instagram", "facebook", ...MEASURE_FIELDS];
 let products = [];
 let currentProduct = -1;
 
@@ -672,9 +762,9 @@ function blankFields() {
   Object.entries(defaults).forEach(([key, value]) => {
     blank[key] = typeof value === "boolean" ? false : "";
   });
-  blank.labelTemplate = labelTemplateField.value;
-  blank.octagonMode = octagonModeField.value;
-  blank.productSurface = productSurfaceField.value;
+  MEASURE_FIELDS.forEach((key) => {
+    blank[key] = measureField(key).value;
+  });
   blank.pesoUnidad = "g";
   return blank;
 }
@@ -683,8 +773,7 @@ function revalidateAll() {
   syncDailyValueControls();
   dateFields.forEach(validateDateField);
   validateDateRange();
-  validateLabelTemplateField();
-  validateProductSurfaceField();
+  validatePackFields();
   syncAllergensField();
   validateGipField();
 }
@@ -750,7 +839,7 @@ const listJoin = (items) => (items.length > 1 ? `${items.slice(0, -1).join(", ")
 
 function productStatus(product) {
   const pending = ["subir el logo", "tildar los octógonos"];
-  if (!labelTemplateField.value) pending.push("elegir el formato");
+  if (MEASURE_FIELDS.some((key) => !measureField(key).disabled && !measureField(key).value)) pending.unshift("cargar las medidas");
   if (product.warnings.length) {
     return { text: `No se encontró en el PDF: ${product.warnings.join(", ")}. Completalo a mano. Además falta ${listJoin(pending)}.`, tone: "warn" };
   }
@@ -760,10 +849,10 @@ function productStatus(product) {
 function loadProduct(index) {
   if (!products[index]) return;
   saveCurrentProduct();
-  const brand = currentProduct >= 0 ? Object.fromEntries(BRAND_FIELDS.map((key) => [key, readState()[key]])) : {};
+  const brand = currentProduct >= 0 ? Object.fromEntries(SHARED_FIELDS.map((key) => [key, readState()[key]])) : {};
   currentProduct = index;
   const product = products[index];
-  BRAND_FIELDS.forEach((key) => {
+  SHARED_FIELDS.forEach((key) => {
     if (!product.fields[key] && brand[key]) product.fields[key] = brand[key];
   });
   writeState({ ...blankFields(), ...product.fields });
@@ -790,7 +879,7 @@ async function importFormPdfs(fileList) {
       setImportStatus("No se encontró el formulario del rótulo en el PDF. Tiene que ser el formulario del Instituto generado con texto (no escaneado ni foto).", "error");
       return;
     }
-    const brand = Object.fromEntries(BRAND_FIELDS.map((key) => [key, readState()[key]]));
+    const brand = Object.fromEntries(SHARED_FIELDS.map((key) => [key, readState()[key]]));
     const keepBrand = products.length > 0;
     products = parsed.map((item) => ({
       fields: { ...blankFields(), ...(keepBrand ? brand : {}), ...item.fields },
@@ -931,8 +1020,13 @@ function exportLabelData() {
   setMessage("Datos guardados en un archivo .json.", "ok");
 }
 
+function migrateLegacyFields(fields) {
+  const legacy = legacyTemplates[fields?.labelTemplate];
+  return legacy && !fields.labelWidth ? { ...fields, ...legacy } : fields;
+}
+
 function applyImportedData(payload) {
-  const importedFields = payload?.fields || payload;
+  const importedFields = migrateLegacyFields(payload?.fields || payload);
   if (!importedFields || typeof importedFields !== "object") {
     throw new Error("Archivo inválido.");
   }
@@ -949,12 +1043,12 @@ function applyImportedData(payload) {
   logoError.textContent = "";
   dateFields.forEach(validateDateField);
   validateDateRange();
-  validateLabelTemplateField();
-  validateProductSurfaceField();
+  validatePackFields();
   syncAllergensField();
   validateGipField();
   render();
-  setMessage("Datos cargados.", "ok");
+  const needsPack = !packSurface(readState());
+  setMessage(needsPack ? "Datos cargados. Falta completar las medidas del envase." : "Datos cargados.", needsPack ? "error" : "ok");
 }
 
 function importLabelData(file) {
@@ -1079,8 +1173,7 @@ document.querySelector("#resetBtn").addEventListener("click", () => {
   logoError.textContent = "";
   dateFields.forEach(validateDateField);
   validateDateRange();
-  validateLabelTemplateField();
-  validateProductSurfaceField();
+  validatePackFields();
   syncAllergensField();
   validateGipField();
   activatePanel("frontal");
@@ -1090,16 +1183,16 @@ document.querySelector("#resetBtn").addEventListener("click", () => {
 
 document.querySelector("#appVersion").textContent = `Versión ${APP_VERSION} · actualizada el ${APP_UPDATED} · Diseño y desarrollo: ${APP_AUTHOR}`;
 
-stage.dataset.template = "panificacionOtros";
 writeState(defaults);
 syncDailyValueControls();
 dateFields.forEach(validateDateField);
 validateDateRange();
-validateLabelTemplateField();
-validateProductSurfaceField();
+validatePackFields();
 syncAllergensField();
 validateGipField();
 render();
+
+window.addEventListener("resize", () => applyPreviewScale(labelMeasures(readState())));
 
 // Las medidas de texto dependen de la tipografía: volver a ajustar cuando termina de cargar Helvetica.
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
