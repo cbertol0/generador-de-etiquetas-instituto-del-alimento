@@ -1127,10 +1127,6 @@ select:user-invalid {
   content: " ↓";
 }
 
-.labels-stage[data-template="frasco"] .octagon-caption {
-  text-align: center;
-}
-
 .label-front {
   overflow: visible;
   padding-top: var(--front-top-space);
@@ -1237,14 +1233,6 @@ select:user-invalid {
 .octagon-row {
   display: flex;
   gap: var(--octagon-gap);
-}
-
-/* Envases cilíndricos o cónicos: margen superior central. */
-.labels-stage[data-template="frasco"] .octagon-strip {
-  left: 50%;
-  right: auto;
-  top: 3px;
-  transform: translateX(-50%);
 }
 
 .octagon-img {
