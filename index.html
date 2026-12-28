@@ -102,12 +102,20 @@
                 <span class="field-help">La cara que ve quien compra, cerrada y con el producto adentro.</span>
               </label>
               <label data-pack="cilindrico">
-                Contorno del envase
+                Diámetro del envase
                 <span class="suffix-field">
-                  <input name="packPerimeter" type="number" min="0.1" step="any" placeholder="Ej: 30" required>
+                  <input name="packDiameter" type="number" min="0.1" step="any" placeholder="Ej: 7" required>
                   <span>cm</span>
                 </span>
-                <span class="field-help">La vuelta completa, medida con centímetro a media altura.</span>
+                <span class="field-help">De lado a lado, a media altura.</span>
+              </label>
+              <label data-pack="cilindrico">
+                O contorno del envase
+                <span class="suffix-field">
+                  <input name="packPerimeter" type="number" min="0.1" step="any" placeholder="Ej: 22" required>
+                  <span>cm</span>
+                </span>
+                <span class="field-help">La vuelta completa. Cargando una de las dos, la otra se completa sola.</span>
               </label>
               <label>
                 Alto del envase

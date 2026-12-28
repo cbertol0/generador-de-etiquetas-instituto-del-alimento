@@ -1,5 +1,5 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "3.2";
+const APP_VERSION = "3.3";
 const APP_AUTHOR = "Claudio Bertolin";
 const APP_UPDATED = "28/12/2026";
 
@@ -9,6 +9,7 @@ const defaults = {
   labelHeight: "",
   packShape: "",
   packWidth: "",
+  packDiameter: "",
   packPerimeter: "",
   packHeight: "",
   marca: "ALGO DULCE",
@@ -89,7 +90,7 @@ const sealLabels = [
   ["excesoCalorias", "Exceso en calorías", "octogono-excesoencalorias.png"]
 ];
 
-const MEASURE_FIELDS = ["labelMode", "labelWidth", "labelHeight", "packShape", "packWidth", "packPerimeter", "packHeight"];
+const MEASURE_FIELDS = ["labelMode", "labelWidth", "labelHeight", "packShape", "packWidth", "packDiameter", "packPerimeter", "packHeight"];
 
 // Medida que se muestra en la vista previa hasta que se cargan las de la etiqueta.
 const PREVIEW_LABEL_CM = 10;
@@ -124,6 +125,8 @@ const forms = document.querySelectorAll("form");
 const fields = document.querySelectorAll("input[name], textarea[name], select[name]");
 const measureField = (name) => document.querySelector(`[name='${name}']`);
 const packShapeField = measureField("packShape");
+const packDiameterField = measureField("packDiameter");
+const packPerimeterField = measureField("packPerimeter");
 const packHeightField = measureField("packHeight");
 const packMeasures = document.querySelector("[data-pack-measures]");
 const labelWidthField = measureField("labelWidth");
@@ -395,7 +398,8 @@ function packFace(state) {
   return { widthCm: width, heightCm: Number(state.packHeight) };
 }
 
-const fitsPackFace = (label, face) => label.widthCm <= face.widthCm && label.heightCm <= face.heightCm;
+// Medio milímetro de tolerancia: 7 cm de diámetro dan 10,995 cm de frente, que son 11.
+const fitsPackFace = (label, face) => label.widthCm <= face.widthCm + 0.05 && label.heightCm <= face.heightCm + 0.05;
 
 function neededHeightCm(state, widthCm) {
   stage.style.setProperty("--label-w", `${widthCm}cm`);
@@ -534,14 +538,19 @@ function labelMeasures(state) {
 
 // El tamaño sale siempre de la superficie del envase, nunca de la etiqueta. Sin las medidas
 // del envase no hay tamaño que mostrar: los octógonos aparecen cuando se cargan.
+// Con dos o más sellos y desde 20 cm² se entra a la tabla con el ADS (65 % de la cara principal),
+// según el manual de ANMAT. Por encima de 300 cm² el manual fija un único tamaño (3,9 cm), que es
+// el que da el ADS de 300 cm².
 function octagonMetrics(state) {
   const selected = activeSealCount(state);
   const surface = packSurface(state);
+  const usesAds = selected >= 2 && surface >= 20;
+  const referenceArea = usesAds ? roundCm2(Math.min(surface, 300) * 0.65) : surface;
   return {
     selected,
     surface,
     count: surface ? selected : 0,
-    size: surface ? tableOctagonSize(surface) : 0
+    size: surface ? tableOctagonSize(referenceArea) : 0
   };
 }
 
@@ -573,6 +582,14 @@ function applyOctagonSizing(state, label) {
   return metrics;
 }
 
+// Diámetro y contorno son la misma medida: al cargar una se completa la otra.
+function syncRoundMeasures(source) {
+  const target = source === packDiameterField ? packPerimeterField : packDiameterField;
+  const value = Number(source.value);
+  const converted = source === packDiameterField ? value * Math.PI : value / Math.PI;
+  target.value = value > 0 ? roundCm2(converted) : "";
+}
+
 function syncPackFields(state) {
   packMeasures.hidden = !state.packShape;
   packMeasures.querySelectorAll("[data-pack]").forEach((label) => {
@@ -580,6 +597,8 @@ function syncPackFields(state) {
     label.classList.toggle("is-hidden", !active);
     label.querySelector("input").disabled = !active;
   });
+  // Datos guardados que sólo traen el contorno.
+  if (packPerimeterField.value && !packDiameterField.value) syncRoundMeasures(packPerimeterField);
   packHeightField.disabled = !state.packShape;
 }
 
@@ -645,6 +664,11 @@ function activatePanel(panelId) {
 
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => activatePanel(tab.dataset.panel));
+});
+
+// Van antes que los oyentes del formulario, para que calculen con las dos medidas al día.
+[packDiameterField, packPerimeterField].forEach((field) => {
+  field.addEventListener("input", () => syncRoundMeasures(field));
 });
 
 forms.forEach((form) => {
