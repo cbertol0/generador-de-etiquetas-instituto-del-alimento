@@ -1215,8 +1215,20 @@ select:user-invalid {
   align-items: flex-end;
 }
 
-.octagon-row {
+.octagon-row,
+.legend-row {
   display: flex;
+}
+
+.octagon-row + .legend-row {
+  margin-top: var(--seals-gap);
+}
+
+.legend-img {
+  display: block;
+  width: var(--legend-width);
+  height: var(--legend-height);
+  flex: 0 0 var(--legend-width);
 }
 
 /* Envases cilíndricos o cónicos: margen superior central. */

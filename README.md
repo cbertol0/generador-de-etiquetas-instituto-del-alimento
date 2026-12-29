@@ -38,9 +38,11 @@ El boton "Elegir PDF" lee el formulario del Instituto (folio con los datos del r
 
 ## Octogonos
 
-El tamano sale de la Tabla I del Anexo II (IF-2022-24456831-APN-DNAIENT#MS), segun la superficie de la cara principal del envase, no de la etiqueta. Con dos o mas sellos y desde 20 cm2 se usa el ADS (65 % de la cara principal, con tope en 300 cm2) del manual de ANMAT. Con un solo sello y mas de 300 cm2, el sello ocupa el 5 % de la cara principal. Los envases de hasta 10 cm2 llevan microsello, que el generador no arma.
+El tamano sale de la Tabla I del Anexo II (IF-2022-24456831-APN-DNAIENT#MS), segun la superficie de la cara principal del envase, no de la etiqueta. Con dos o mas sellos (contando octogonos y leyendas precautorias) y desde 20 cm2 se usa el ADS (65 % de la cara principal, con tope en 300 cm2) del manual de ANMAT. Con un solo sello y mas de 300 cm2, el sello ocupa el 5 % de la cara principal. Los envases de hasta 10 cm2 llevan microsello, que el generador no arma.
 
 Disposicion segun el Anexo II (IF-2022-24456831-APN-DNAIENT#MS): margen superior derecho, o superior central en envases cilindricos y conicos; en una sola fila y, solo si no entran, en 2+1, 2+2, 3+2 o 2+2+1, y por ultimo en columna.
+
+Las leyendas de edulcorantes y cafeina (Tabla II) van debajo de los octogonos, separadas por el ancho del borde blanco.
 
 La medida de los octogonos se ve en la vista previa, pero no sale impresa ni en el PDF.
 

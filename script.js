@@ -1,7 +1,7 @@
 // Versión visible en el pie de página. Actualizar en cada cambio publicado.
-const APP_VERSION = "3.3";
+const APP_VERSION = "3.4";
 const APP_AUTHOR = "Claudio Bertolin";
-const APP_UPDATED = "28/12/2026";
+const APP_UPDATED = "29/12/2026";
 
 const defaults = {
   labelMode: "auto",
@@ -66,7 +66,9 @@ const defaults = {
   excesoGrasasTotales: true,
   excesoGrasasSaturadas: true,
   excesoCalorias: true,
-  excesoSodio: false
+  excesoSodio: false,
+  leyendaEdulcorantes: false,
+  leyendaCafeina: false
 };
 
 const nutritionLabels = [
@@ -103,22 +105,28 @@ const legacyTemplates = {
   panificacionCookies: { labelWidth: "7", labelHeight: "7", packShape: "plano" }
 };
 
-const octagonSizeTable = [
-  { min: 10, max: 15, size: 1.1, exclusiveMin: true },
-  { min: 15, max: 20, size: 1.3 },
-  { min: 20, max: 25, size: 1.4 },
-  { min: 25, max: 30, size: 1.5 },
-  { min: 30, max: 35, size: 1.7 },
-  { min: 35, max: 40, size: 1.8 },
-  { min: 40, max: 50, size: 2.0 },
-  { min: 50, max: 60, size: 2.2 },
-  { min: 60, max: 80, size: 2.5 },
-  { min: 80, max: 100, size: 2.8 },
-  { min: 100, max: 125, size: 3.1 },
-  { min: 125, max: 150, size: 3.4 },
-  { min: 150, max: 200, size: 3.9 },
-  { min: 200, max: 250, size: 4.4 },
-  { min: 250, max: 300, size: 4.8 }
+const legendLabels = [
+  ["leyendaEdulcorantes", "Contiene edulcorantes, no recomendable en niños/as", "leyenda-edulcorantes.png"],
+  ["leyendaCafeina", "Contiene cafeína. Evitar en niños/as", "leyenda-cafeina.png"]
+];
+
+// Tablas I y II del Anexo II: lado del octógono y ancho de la leyenda (el alto es la cuarta parte), en cm.
+const sealSizeTable = [
+  { min: 10, max: 15, size: 1.1, legend: 2.2, exclusiveMin: true },
+  { min: 15, max: 20, size: 1.3, legend: 2.3 },
+  { min: 20, max: 25, size: 1.4, legend: 2.3 },
+  { min: 25, max: 30, size: 1.5, legend: 2.5 },
+  { min: 30, max: 35, size: 1.7, legend: 2.7 },
+  { min: 35, max: 40, size: 1.8, legend: 2.9 },
+  { min: 40, max: 50, size: 2.0, legend: 3.2 },
+  { min: 50, max: 60, size: 2.2, legend: 3.5 },
+  { min: 60, max: 80, size: 2.5, legend: 4.0 },
+  { min: 80, max: 100, size: 2.8, legend: 4.5 },
+  { min: 100, max: 125, size: 3.1, legend: 5.0 },
+  { min: 125, max: 150, size: 3.4, legend: 5.5 },
+  { min: 150, max: 200, size: 3.9, legend: 6.4 },
+  { min: 200, max: 250, size: 4.4, legend: 7.1 },
+  { min: 250, max: 300, size: 4.8, legend: 7.8 }
 ];
 
 const forms = document.querySelectorAll("form");
@@ -377,8 +385,8 @@ function fitBack(label) {
   return Boolean(best);
 }
 
-function fitLabels(label) {
-  labelFit.front = fitFront(label);
+function fitLabels(label, metrics) {
+  labelFit.front = fitFront(label) && sealsFitWidth(metrics, label);
   labelFit.back = fitBack(label);
 }
 
@@ -403,12 +411,12 @@ const fitsPackFace = (label, face) => label.widthCm <= face.widthCm + 0.05 && la
 
 function neededHeightCm(state, widthCm) {
   stage.style.setProperty("--label-w", `${widthCm}cm`);
-  const { size, rows } = applyOctagonSizing(state, { widthCm });
-  if (rows.length && Math.max(...rows) * size > widthCm - LABEL_BORDERS_CM) return Infinity;
+  const metrics = applySealSizing(state, { widthCm });
+  if (!sealsFitWidth(metrics, { widthCm })) return Infinity;
   const fronts = ["fila", "columna"].map((layout) => {
     setFront(layout, FRONT_SCALE_MIN, AUTO_LOGO_CM);
     if (!frontFitsWidth()) return Infinity;
-    return size * rows.length + 0.18 + LABEL_BORDERS_CM + (frontContentHeight() + frontPadding()) / CM_IN_PX;
+    return metrics.sealsHeight + 0.18 + LABEL_BORDERS_CM + (frontContentHeight() + frontPadding()) / CM_IN_PX;
   });
   const backs = ["fila", "columna"].map((layout) => {
     setBack(layout, BACK_SCALE_MIN);
@@ -479,13 +487,22 @@ function checkLabelOverflow() {
   return { front: frontOverflow, back: backOverflow };
 }
 
-function renderOctagons(state, rows) {
-  const seals = sealLabels
+function renderSeals(state, metrics) {
+  const images = (list, className) => list
     .filter(([key]) => state[key])
-    .map(([, label, file]) => `<img class="octagon-img" src="assets/${file}" alt="${label}">`);
-  octagonStrip.innerHTML = rows
-    .map((sealsInRow) => `<div class="octagon-row">${seals.splice(0, sealsInRow).join("")}</div>`)
+    .map(([, label, file]) => `<img class="${className}" src="assets/${file}" alt="${label}">`);
+  const inRows = (seals, rows, className) => rows
+    .map((sealsInRow) => `<div class="${className}">${seals.splice(0, sealsInRow).join("")}</div>`)
     .join("");
+  octagonStrip.innerHTML = inRows(images(sealLabels, "octagon-img"), metrics.rows, "octagon-row")
+    + inRows(images(legendLabels, "legend-img"), metrics.legendRows, "legend-row");
+}
+
+function sealSizesText(metrics) {
+  const parts = [];
+  if (metrics.count) parts.push(`Octógonos ${displayNumber(metrics.size)} × ${displayNumber(metrics.size)} cm`);
+  if (metrics.legends) parts.push(`${metrics.count ? "leyenda" : "Leyenda"} ${displayNumber(metrics.legendWidth)} × ${displayNumber(metrics.legendHeight)} cm`);
+  return parts.join(" · ");
 }
 
 function renderOctagonCaption(metrics) {
@@ -495,27 +512,27 @@ function renderOctagonCaption(metrics) {
     return;
   }
   octagonCaption.textContent = metrics.surface
-    ? `Octógonos ${displayNumber(metrics.size)} × ${displayNumber(metrics.size)} cm · envase ${displayNumber(metrics.surface)} cm²`
+    ? `${sealSizesText(metrics)} · envase ${displayNumber(metrics.surface)} cm²`
     : "Octógonos: falta medir el envase";
   octagonCaption.hidden = false;
 }
 
-function activeSealCount(state) {
-  return sealLabels.filter(([key]) => state[key]).length;
-}
+const countActive = (list, state) => list.filter(([key]) => state[key]).length;
 
-function tableOctagonSize(area) {
-  const row = octagonSizeTable.find(({ min, max, exclusiveMin }) => {
+const roundUp = (value, decimals) => Math.ceil(Number((value * 10 ** decimals).toFixed(6))) / 10 ** decimals;
+
+function sealSizes(area) {
+  const row = sealSizeTable.find(({ min, max, exclusiveMin }) => {
     const minMatches = exclusiveMin ? area > min : area >= min;
     // La última fila de la tabla incluye los 300 cm² (>= 250 a <= 300).
     return minMatches && (area < max || (max === 300 && area === 300));
   });
-  if (row) return row.size;
+  if (row) return { size: row.size, legendWidth: row.legend };
   if (area > 300) {
     const sealArea = area * 0.05;
-    return Math.ceil(Math.sqrt(sealArea * 1.5) * 10) / 10;
+    return { size: roundUp(Math.sqrt(sealArea * 1.5), 1), legendWidth: roundUp(Math.sqrt(sealArea / 4) * 4, 1) };
   }
-  return 1.1;
+  return { size: 1.1, legendWidth: 2.2 };
 }
 
 const roundCm2 = (value) => Math.round(value * 100) / 100;
@@ -538,20 +555,18 @@ function labelMeasures(state) {
 
 // El tamaño sale siempre de la superficie del envase, nunca de la etiqueta. Sin las medidas
 // del envase no hay tamaño que mostrar: los octógonos aparecen cuando se cargan.
-// Con dos o más sellos y desde 20 cm² se entra a la tabla con el ADS (65 % de la cara principal),
-// según el manual de ANMAT. Por encima de 300 cm² el manual fija un único tamaño (3,9 cm), que es
-// el que da el ADS de 300 cm².
-function octagonMetrics(state) {
-  const selected = activeSealCount(state);
+// Con dos o más sellos (octógonos o leyendas) y desde 20 cm² se entra a la tabla con el ADS
+// (65 % de la cara principal), según el manual de ANMAT. Por encima de 300 cm² el manual fija un
+// único tamaño (3,9 cm y 6,4 × 1,6 cm), que es el que da el ADS de 300 cm².
+function sealMetrics(state) {
+  const octagons = countActive(sealLabels, state);
+  const legends = countActive(legendLabels, state);
+  const selected = octagons + legends;
   const surface = packSurface(state);
+  if (!surface) return { selected, surface, count: 0, legends: 0, size: 0, legendWidth: 0, legendHeight: 0 };
   const usesAds = selected >= 2 && surface >= 20;
-  const referenceArea = usesAds ? roundCm2(Math.min(surface, 300) * 0.65) : surface;
-  return {
-    selected,
-    surface,
-    count: surface ? selected : 0,
-    size: surface ? tableOctagonSize(referenceArea) : 0
-  };
+  const { size, legendWidth } = sealSizes(usesAds ? roundCm2(Math.min(surface, 300) * 0.65) : surface);
+  return { selected, surface, count: octagons, legends, size, legendWidth, legendHeight: roundUp(legendWidth / 4, 2) };
 }
 
 // Disposiciones permitidas por el Anexo II (IF-2022-24456831-APN-DNAIENT#MS, págs. 19 y 20):
@@ -571,14 +586,37 @@ function sealLayout(count, size, label) {
   return [[count], ...(sealBlocks[count] || [])].find(fits) || column;
 }
 
-function applyOctagonSizing(state, label) {
-  const metrics = octagonMetrics(state);
+// Las leyendas van debajo de los octógonos, una sobre otra. Con cuatro o cinco octógonos en fila
+// van una al lado de la otra (Anexo II, págs. 21 a 23).
+function legendLayout(metrics, label) {
+  if (metrics.legends < 2) return metrics.legends ? [1] : [];
+  const sideBySide = metrics.rows.length === 1 && metrics.count >= 4
+    && metrics.legendWidth * 2 <= label.widthCm - LABEL_BORDERS_CM;
+  return sideBySide ? [2] : [1, 1];
+}
+
+// Ancho del borde blanco del octógono (a): separación entre octógonos y leyendas.
+const WHITE_BORDER_RATIO = 0.041;
+
+function sealsFitWidth(metrics, label) {
+  const octagonsWidth = Math.max(0, ...metrics.rows) * metrics.size;
+  const legendsWidth = Math.max(0, ...metrics.legendRows) * metrics.legendWidth;
+  return Math.max(octagonsWidth, legendsWidth) <= label.widthCm - LABEL_BORDERS_CM;
+}
+
+function applySealSizing(state, label) {
+  const metrics = sealMetrics(state);
   metrics.rows = sealLayout(metrics.count, metrics.size, label);
-  const sealRows = metrics.rows.length;
+  metrics.legendRows = legendLayout(metrics, label);
+  const gap = metrics.count && metrics.legends ? metrics.size * WHITE_BORDER_RATIO : 0;
+  metrics.sealsHeight = metrics.size * metrics.rows.length + gap + metrics.legendHeight * metrics.legendRows.length;
   // Anexo II, pág. 14: cilíndricos y cónicos arriba al centro; el resto, arriba a la derecha.
   stage.dataset.seals = state.packShape === "cilindrico" ? "centro" : "derecha";
   stage.style.setProperty("--octagon-size", `${metrics.size}cm`);
-  stage.style.setProperty("--front-top-space", `${metrics.size * sealRows + 0.18}cm`);
+  stage.style.setProperty("--legend-width", `${metrics.legendWidth}cm`);
+  stage.style.setProperty("--legend-height", `${metrics.legendHeight}cm`);
+  stage.style.setProperty("--seals-gap", `${gap}cm`);
+  stage.style.setProperty("--front-top-space", `${metrics.sealsHeight + 0.18}cm`);
   return metrics;
 }
 
@@ -606,8 +644,8 @@ function renderPackResult(state, metrics) {
   packResult.hidden = !metrics.surface;
   if (!metrics.surface) return;
   const place = state.packShape === "cilindrico" ? "arriba al centro" : "arriba a la derecha";
-  packResult.textContent = metrics.count
-    ? `Cara principal: ${displayNumber(metrics.surface)} cm². Octógonos de ${displayNumber(metrics.size)} cm, ${place}.`
+  packResult.textContent = metrics.selected
+    ? `Cara principal: ${displayNumber(metrics.surface)} cm². ${sealSizesText(metrics)}, ${place}.`
     : `Cara principal: ${displayNumber(metrics.surface)} cm².`;
 }
 
@@ -632,15 +670,15 @@ function render() {
   stage.style.setProperty("--label-w", `${label.widthCm}cm`);
   stage.style.setProperty("--label-h", `${label.heightCm}cm`);
   applyPreviewScale(label);
-  const metrics = applyOctagonSizing(state, label);
+  const metrics = applySealSizing(state, label);
   labelSizeHint.textContent = state.labelWidth && state.labelHeight
     ? `Etiqueta de ${displayNumber(state.labelWidth)} × ${displayNumber(state.labelHeight)} cm`
     : "Cargar las medidas del envase para comenzar";
   renderPackResult(state, metrics);
   renderLabelResult(state);
-  renderOctagons(state, metrics.rows);
+  renderSeals(state, metrics);
   renderOctagonCaption(metrics);
-  fitLabels(label);
+  fitLabels(label, metrics);
   checkLabelOverflow();
 }
 
